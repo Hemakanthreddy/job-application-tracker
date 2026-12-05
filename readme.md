@@ -1,8 +1,8 @@
 # Job Application Tracker
 
-A containerized Job Application Tracking System built using **Python, FastAPI, PostgreSQL, Docker, Prometheus, and Grafana**.
+A web-based Job Application Tracking System built using **Python, FastAPI, and PostgreSQL**.
 
-This project helps users manage job applications through REST APIs while demonstrating backend development, database integration, containerization, and application monitoring.
+This project helps users manage and track their job applications through REST APIs and a simple web interface.
 
 ## 🚀 Tech Stack
 
@@ -10,13 +10,11 @@ This project helps users manage job applications through REST APIs while demonst
 |---|---|
 | Python | Backend programming |
 | FastAPI | REST API development |
-| SQLAlchemy | ORM and database operations |
 | PostgreSQL | Relational database |
-| HTML, CSS, JavaScript | Frontend |
-| Docker | Application containerization |
-| Docker Compose | Multi-container orchestration |
-| Prometheus | Metrics collection |
-| Grafana | Monitoring and visualization |
+| HTML | Frontend structure |
+| CSS | Frontend styling |
+| JavaScript | Frontend functionality |
+| Git & GitHub | Version control |
 
 ## 📁 Project Structure
 
@@ -34,54 +32,34 @@ job-application-tracker/
 │   ├── style.css
 │   └── app.js
 │
-├── grafana/
-│   └── provisioning/
-│       └── datasources/
-│           └── prometheus.yml
-│
-├── monitoring/
-│   └── prometheus.yml
-│
-├── Dockerfile
-├── docker-compose.yml
-└── requirements.txt
+├── requirements.txt
+└── README.md
 ```
 
 ## ✨ Features
 
 - Manage job applications through REST APIs.
+- Create and retrieve job application records.
 - FastAPI-based backend architecture.
 - PostgreSQL database integration.
-- SQLAlchemy ORM for database operations.
-- Frontend built with HTML, CSS, and JavaScript.
-- Dockerized application deployment.
-- Multi-container management using Docker Compose.
+- Frontend built using HTML, CSS, and JavaScript.
+- API documentation using Swagger UI.
 - Application health-check endpoint.
-- Prometheus metrics endpoint.
-- Grafana integration for monitoring.
 
 ## 🏗️ Architecture
 
 ```text
-             User
-               |
-               v
-       Frontend (HTML/CSS/JS)
-               |
-               v
-        FastAPI Backend
-               |
-               v
-       SQLAlchemy ORM
-               |
-               v
-          PostgreSQL
-               
-       Monitoring Stack
-               |
-          Prometheus
-               |
-            Grafana
+          User
+            |
+            v
+    Frontend Interface
+     (HTML/CSS/JS)
+            |
+            v
+      FastAPI Backend
+            |
+            v
+        PostgreSQL
 ```
 
 ## ⚙️ Installation and Setup
@@ -90,110 +68,51 @@ job-application-tracker/
 
 ```bash
 git clone https://github.com/Hemakanthreddy/job-application-tracker.git
-```
-
-```bash
 cd job-application-tracker
 ```
 
-### 2. Start the Application
-
-Make sure Docker and Docker Compose are installed.
+### 2. Create a Virtual Environment
 
 ```bash
-docker compose up --build -d
+python3 -m venv venv
+source venv/bin/activate
 ```
 
-### 3. Verify Running Containers
+### 3. Install Dependencies
 
 ```bash
-docker compose ps
+pip install -r requirements.txt
 ```
 
-### 4. Access the Application
+### 4. Configure PostgreSQL
+
+Make sure PostgreSQL is installed and running.
+
+Configure the database connection according to the settings in `app/database.py`.
+
+### 5. Start the Application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+## 🌐 Application URLs
 
 | Service | URL |
 |---|---|
-| Frontend / API | http://localhost:8000 |
+| Frontend / Application | http://localhost:8000 |
 | API Documentation | http://localhost:8000/docs |
 | Applications API | http://localhost:8000/applications |
 | Health Check | http://localhost:8000/health |
-| Prometheus Metrics | http://localhost:8000/metrics |
-| Grafana | http://localhost:3000 |
-
-## 📊 Monitoring
-
-This project integrates Prometheus and Grafana to demonstrate application monitoring.
-
-**Prometheus**
-- Collects application metrics.
-- Monitors application availability.
-- Scrapes metrics from the FastAPI application.
-
-**Grafana**
-- Connects to Prometheus as a data source.
-- Provides a platform for monitoring and visualizing metrics.
-
-## 🐳 Docker Commands
-
-Start containers:
-
-```bash
-docker compose up -d
-```
-
-Rebuild containers:
-
-```bash
-docker compose up --build -d
-```
-
-View running containers:
-
-```bash
-docker compose ps
-```
-
-View application logs:
-
-```bash
-docker compose logs -f
-```
-
-Stop containers:
-
-```bash
-docker compose down
-```
-
-Stop containers and remove volumes:
-
-```bash
-docker compose down -v
-```
-
-**Warning:** The last command deletes persisted database volume data.
 
 ## 🎯 Project Objectives
 
-This project was developed to gain practical experience in:
-
 - Backend development using Python and FastAPI.
-- Designing and integrating REST APIs.
+- Designing and implementing REST APIs.
 - Relational database management using PostgreSQL.
-- Containerization using Docker.
-- Multi-container orchestration using Docker Compose.
-- Application monitoring using Prometheus and Grafana.
-- Understanding application deployment and troubleshooting.
-
-## 🔮 Future Improvements
-
-- JWT-based authentication and authorization.
-- AWS cloud deployment.
-- CI/CD pipeline using Jenkins.
-- Automated testing with Pytest.
-- Advanced Grafana dashboards and alerting.
-- Kubernetes deployment.
+- Frontend development using HTML, CSS, and JavaScript.
+- Application development and debugging.
+- Version control using Git and GitHub.
 
 ## 👨‍💻 Author
 
