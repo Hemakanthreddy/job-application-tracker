@@ -320,3 +320,178 @@ document.getElementById("refresh-button").addEventListener("click", () => {
 });
 
 loadApplications();
+
+
+/* ---------- AI assistant ---------- */
+
+const aiJobText = document.getElementById("ai-job-text");
+const aiJobResult = document.getElementById("ai-job-result");
+const aiExtractButton = document.getElementById("ai-extract-button");
+const aiEmailText = document.getElementById("ai-email-text");
+const aiEmailResult = document.getElementById("ai-email-result");
+const aiEmailButton = document.getElementById("ai-email-button");
+const aiApplyButton = document.getElementById("ai-apply-button");
+
+let lastEmailSuggestion = null;
+
+function showAiResult(element, lines, isError = false) {
+    element.replaceChildren();
+    element.className = isError ? "ai-result error" : "ai-result";
+
+    lines.forEach(line => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = line;
+        element.appendChild(paragraph);
+    });
+
+    element.hidden = false;
+}
+
+async function callAi(path, text) {
+    return apiRequest(`/ai/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+    });
+}
+
+aiExtractButton.addEventListener("click", async () => {
+    const text = aiJobText.value.trim();
+
+    if (text.length < 20) {
+        showAiResult(aiJobResult, ["Paste a longer job description first."], true);
+        return;
+    }
+
+    aiExtractButton.disabled = true;
+    aiExtractButton.textContent = "Reading...";
+
+    try {
+        const { result } = await callAi("extract-job", text);
+        const filled = [];
+
+        if (result.company) {
+            document.getElementById("company").value = result.company;
+            filled.push("company");
+        }
+
+        if (result.role) {
+            document.getElementById("role").value = result.role;
+            filled.push("role");
+        }
+
+        if (result.job_url) {
+            document.getElementById("job_url").value = result.job_url;
+            filled.push("job link");
+        }
+
+        const noteParts = [];
+
+        if (result.location) {
+            noteParts.push(`Location: ${result.location}`);
+        }
+
+        if (result.experience_level) {
+            noteParts.push(`Level: ${result.experience_level}`);
+        }
+
+        if (result.skills.length > 0) {
+            noteParts.push(`Skills: ${result.skills.join(", ")}`);
+        }
+
+        if (noteParts.length > 0) {
+            document.getElementById("notes").value = noteParts.join("\n");
+            filled.push("notes");
+        }
+
+        if (filled.length === 0) {
+            showAiResult(aiJobResult, [
+                "Could not find any details. Try pasting more of the posting."
+            ], true);
+        } else {
+            showAiResult(aiJobResult, [
+                `Filled: ${filled.join(", ")}.`,
+                "Please check the form below and press Save."
+            ]);
+            document.getElementById("add-application").scrollIntoView({
+                behavior: "smooth"
+            });
+        }
+    } catch (error) {
+        showAiResult(aiJobResult, [error.message], true);
+    } finally {
+        aiExtractButton.disabled = false;
+        aiExtractButton.textContent = "Auto-fill the form";
+    }
+});
+
+aiEmailButton.addEventListener("click", async () => {
+    const text = aiEmailText.value.trim();
+
+    aiApplyButton.hidden = true;
+    lastEmailSuggestion = null;
+
+    if (text.length < 20) {
+        showAiResult(aiEmailResult, ["Paste a longer email first."], true);
+        return;
+    }
+
+    aiEmailButton.disabled = true;
+    aiEmailButton.textContent = "Reading...";
+
+    try {
+        const { result } = await callAi("parse-email", text);
+        const lines = [];
+
+        if (result.suggested_status) {
+            lines.push(
+                `Suggested status: ${result.suggested_status} ` +
+                `(${result.confidence} confidence)`
+            );
+            lastEmailSuggestion = result;
+            aiApplyButton.hidden = false;
+        } else {
+            lines.push("Could not tell what this email means. No status suggested.");
+        }
+
+        if (result.reasons.length > 0) {
+            lines.push(`Because it mentions: ${result.reasons.join(", ")}`);
+        }
+
+        if (result.dates.length > 0) {
+            lines.push(`Dates found: ${result.dates.join(", ")}`);
+        }
+
+        showAiResult(aiEmailResult, lines);
+    } catch (error) {
+        showAiResult(aiEmailResult, [error.message], true);
+    } finally {
+        aiEmailButton.disabled = false;
+        aiEmailButton.textContent = "Suggest a status";
+    }
+});
+
+aiApplyButton.addEventListener("click", () => {
+    if (!lastEmailSuggestion) {
+        return;
+    }
+
+    document.getElementById("status").value = lastEmailSuggestion.suggested_status;
+
+    if (lastEmailSuggestion.dates.length > 0) {
+        const notes = document.getElementById("notes");
+        const line = `Dates from email: ${lastEmailSuggestion.dates.join(", ")}`;
+        notes.value = notes.value ? `${notes.value}\n${line}` : line;
+    }
+
+    showAiResult(aiEmailResult, [
+        editingId === null
+            ? "Applied to the form below. To update an existing application, " +
+              "click Edit on it first, then use this button."
+            : "Applied to the form below. Press Update to save."
+    ]);
+
+    document.getElementById("add-application").scrollIntoView({
+        behavior: "smooth"
+    });
+});

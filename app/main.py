@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app import models
+from app.ai.router import router as ai_router
 from app.database import Base, engine, get_db
 from app.schemas import (
     STATUSES,
@@ -36,6 +37,8 @@ app = FastAPI(
 
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app.include_router(ai_router)
 
 app.mount(
     "/static",

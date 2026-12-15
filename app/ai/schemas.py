@@ -1,0 +1,114 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas import ApplicationStatus
+
+MAX_TEXT_CHARS = 20_000
+
+
+class AIMeta(BaseModel):
+    prompt_version: str
+    provider: str
+    cached: bool
+
+
+# ---------- job extraction ----------
+
+class TextInput(BaseModel):
+    text: str = Field(min_length=20, max_length=MAX_TEXT_CHARS)
+
+
+class JobExtraction(BaseModel):
+    company: str | None = None
+    role: str | None = None
+    location: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    experience_level: str | None = None
+    job_url: str | None = None
+
+
+class JobExtractionResponse(BaseModel):
+    result: JobExtraction
+    meta: AIMeta
+
+
+# ---------- email parsing ----------
+
+class EmailAnalysis(BaseModel):
+    suggested_status: ApplicationStatus | None = None
+    confidence: Literal["high", "medium", "low"] = "low"
+    reasons: list[str] = Field(default_factory=list)
+    dates: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+class EmailAnalysisResponse(BaseModel):
+    result: EmailAnalysis
+    meta: AIMeta
+
+
+# ---------- resume match ----------
+
+class ResumeMatchInput(BaseModel):
+    resume_text: str = Field(min_length=20, max_length=MAX_TEXT_CHARS)
+    job_text: str = Field(min_length=20, max_length=MAX_TEXT_CHARS)
+
+
+class ResumeMatch(BaseModel):
+    match_percent: int = Field(ge=0, le=100)
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    suggestions: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
+class ResumeMatchResponse(BaseModel):
+    result: ResumeMatch
+    meta: AIMeta
+
+
+# ---------- drafts ----------
+
+class DraftInput(BaseModel):
+    kind: Literal["cover_letter", "follow_up", "recruiter_message"]
+    company: str = Field(min_length=1, max_length=100)
+    role: str = Field(min_length=1, max_length=100)
+    tone: Literal["formal", "friendly", "concise"] = "formal"
+    candidate_name: str | None = Field(default=None, max_length=100)
+    resume_text: str | None = Field(default=None, max_length=MAX_TEXT_CHARS)
+    job_text: str | None = Field(default=None, max_length=MAX_TEXT_CHARS)
+
+
+class Draft(BaseModel):
+    subject: str | None = None
+    body: str = Field(min_length=1)
+
+
+class DraftResponse(BaseModel):
+    result: Draft
+    meta: AIMeta
+
+
+# ---------- usage ----------
+
+class UsageEvent(BaseModel):
+    task: str
+    prompt_version: str
+    provider: str
+    latency_ms: float
+    input_tokens: int
+    output_tokens: int
+    cached: bool
+    success: bool
+
+
+class UsageSummary(BaseModel):
+    total_calls: int
+    cache_hits: int
+    failures: int
+    avg_latency_ms: float
+    input_tokens: int
+    output_tokens: int
+    calls_by_task: dict[str, int]
+    recent: list[UsageEvent]
