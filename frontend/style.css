@@ -786,3 +786,84 @@ footer {
         flex-direction: column;
     }
 }
+/* ---------- AI assistant ---------- */
+
+.ai-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 21px;
+}
+
+.ai-card {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fcfcff;
+}
+
+.ai-card h3 {
+    margin: 0;
+    font-size: 14px;
+    letter-spacing: -0.2px;
+}
+
+.ai-card textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 13px;
+    border: 1px solid #e4e4ef;
+    border-radius: 9px;
+    outline: none;
+    background: white;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.6;
+    resize: vertical;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ai-card textarea:focus {
+    border-color: #8d83f5;
+    box-shadow: 0 0 0 3px #6658e815;
+}
+
+.ai-card .secondary-button {
+    justify-self: start;
+}
+
+.ai-card .secondary-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.ai-result {
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: #efedff;
+    color: #3d3a8c;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.ai-result.error {
+    background: #fff0f0;
+    color: #b8424b;
+}
+
+.ai-result p {
+    margin: 0;
+}
+
+@media (max-width: 760px) {
+    .ai-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ai-panel .section-symbol {
+    flex-shrink: 0;
+}
