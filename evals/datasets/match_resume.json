@@ -1,0 +1,38 @@
+[
+  {
+    "id": "half-match",
+    "resume_text": "I build APIs in Python and FastAPI and use Git daily.",
+    "job_text": "Required: Python, FastAPI, Docker and Kubernetes experience.",
+    "expected": {"match_percent": 50, "missing_skills": ["Docker", "Kubernetes"]}
+  },
+  {
+    "id": "full-match",
+    "resume_text": "Projects with Python, SQL, PostgreSQL, Docker and GitHub Actions CI/CD pipelines.",
+    "job_text": "We need Python, SQL, PostgreSQL and Docker skills for this role.",
+    "expected": {"match_percent": 100, "missing_skills": []}
+  },
+  {
+    "id": "embedded-match",
+    "resume_text": "Built IoT projects using ESP32, Arduino and MQTT with Embedded C firmware.",
+    "job_text": "Looking for ESP32, Embedded C, MQTT and RTOS knowledge.",
+    "expected": {"match_percent": 75, "missing_skills": ["RTOS"]}
+  },
+  {
+    "id": "no-overlap",
+    "resume_text": "Hardworking student with HTML, CSS and JavaScript project experience.",
+    "job_text": "The role needs Java, Kubernetes, Terraform and AWS knowledge.",
+    "expected": {"match_percent": 0, "missing_skills": ["Java", "Kubernetes", "Terraform", "AWS"]}
+  },
+  {
+    "id": "no-skills-in-job",
+    "resume_text": "Hardworking student who enjoys learning new things quickly.",
+    "job_text": "We want a friendly person who communicates clearly with everyone.",
+    "expected": {"match_percent": 0, "missing_skills": []}
+  },
+  {
+    "id": "hard-synonyms",
+    "resume_text": "Deployed services on Amazon Web Services using k8s and Postgres.",
+    "job_text": "Needs AWS, Kubernetes and PostgreSQL experience.",
+    "expected": {"match_percent": 100, "missing_skills": []}
+  }
+]

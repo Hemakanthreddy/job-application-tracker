@@ -93,6 +93,26 @@ def test_plain_c_is_still_found_next_to_embedded_c(client):
     assert {"C", "Embedded C"} <= set(skills)
 
 
+@pytest.mark.parametrize(
+    "wording", ["Freshers welcome to apply.", "Open to fresher candidates.",
+                "Recent graduates are encouraged."]
+)
+def test_fresher_wording_is_entry_level(client, wording):
+    text = f"Role: Python Developer\nCompany: Infosys\n{wording} Python needed."
+
+    result = client.post("/ai/extract-job", json={"text": text}).json()["result"]
+
+    assert result["experience_level"] == "Entry level"
+
+
+def test_remotely_wording_is_remote_location(client):
+    text = "Title: Frontend Developer\nCompany: Pixel Labs\nWork can be done remotely."
+
+    result = client.post("/ai/extract-job", json={"text": text}).json()["result"]
+
+    assert result["location"] == "Remote"
+
+
 def test_extract_job_rejects_too_short_and_too_long_input(client):
     assert client.post("/ai/extract-job", json={"text": "hi"}).status_code == 422
     too_long = "x" * 20_001

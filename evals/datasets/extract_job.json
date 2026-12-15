@@ -1,0 +1,64 @@
+[
+  {
+    "id": "labelled-embedded",
+    "text": "Company: Zoho\nRole: Embedded Engineer\nLocation: Chennai\nYou will write Embedded C firmware for ESP32 boards and use MQTT and I2C.",
+    "expected": {"company": "Zoho", "role": "Embedded Engineer", "location": "Chennai", "experience_level": null, "job_url": null, "skills": ["Embedded C", "ESP32", "MQTT", "I2C"]}
+  },
+  {
+    "id": "at-headline-intern",
+    "text": "Backend Developer Intern at Acme Robotics\nLocation: Hyderabad\nWe are hiring an intern to work with Python, FastAPI, Docker and PostgreSQL. Knowledge of Git is a plus.\nApply: https://acme.example/careers/1",
+    "expected": {"company": "Acme Robotics", "role": "Backend Developer Intern", "location": "Hyderabad", "experience_level": "Internship", "job_url": "https://acme.example/careers/1", "skills": ["Python", "FastAPI", "Docker", "PostgreSQL", "Git"]}
+  },
+  {
+    "id": "labelled-devops-remote",
+    "text": "Job Title: DevOps Engineer\nEmployer: Northwind Cloud\nLocation: Remote\nRequirements: Linux, Docker, Kubernetes, Terraform, GitHub Actions and AWS.",
+    "expected": {"company": "Northwind Cloud", "role": "DevOps Engineer", "location": "Remote", "experience_level": null, "job_url": null, "skills": ["Linux", "Docker", "Kubernetes", "Terraform", "GitHub Actions", "AWS"]}
+  },
+  {
+    "id": "fresher-python",
+    "text": "Position: Python Developer\nCompany: Infosys\nLocation: Pune\nFreshers welcome. Skills: Python, Django, SQL, REST APIs and Git.",
+    "expected": {"company": "Infosys", "role": "Python Developer", "location": "Pune", "experience_level": "Entry level", "job_url": null, "skills": ["Python", "Django", "SQL", "REST APIs", "Git"]}
+  },
+  {
+    "id": "senior-role",
+    "text": "Role: Senior Backend Engineer\nCompany: Globex\nLocation: Bengaluru\nWe need deep experience with Java, PostgreSQL, Docker and AWS.",
+    "expected": {"company": "Globex", "role": "Senior Backend Engineer", "location": "Bengaluru", "experience_level": "Senior", "job_url": null, "skills": ["Java", "PostgreSQL", "Docker", "AWS"]}
+  },
+  {
+    "id": "c-language-not-in-words",
+    "text": "Role: Firmware Engineer\nCompany: Initech\nLocation: Noida\nStrong C and C++ skills are needed, along with RTOS and UART experience. Clean code and teamwork matter.",
+    "expected": {"company": "Initech", "role": "Firmware Engineer", "location": "Noida", "experience_level": null, "job_url": null, "skills": ["C", "C++", "RTOS", "UART"]}
+  },
+  {
+    "id": "iot-internship-link",
+    "text": "IoT Intern at Technotran Solutions\nWork on Arduino, Raspberry Pi and MQTT based IoT projects.\nMore details: https://technotran.example/jobs/iot.",
+    "expected": {"company": "Technotran Solutions", "role": "IoT Intern", "location": null, "experience_level": "Internship", "job_url": "https://technotran.example/jobs/iot", "skills": ["Arduino", "Raspberry Pi", "MQTT", "IoT"]}
+  },
+  {
+    "id": "no-details-vague",
+    "text": "We need someone who is good with people and likes teamwork a lot. Great culture and friendly office.",
+    "expected": {"company": null, "role": null, "location": null, "experience_level": null, "job_url": null, "skills": []}
+  },
+  {
+    "id": "frontend-remote-mention",
+    "text": "Title: Frontend Developer\nCompany: Pixel Labs\nThis position can be done remotely. You should know HTML, CSS, JavaScript, TypeScript and React.",
+    "expected": {"company": "Pixel Labs", "role": "Frontend Developer", "location": "Remote", "experience_level": null, "job_url": null, "skills": ["HTML", "CSS", "JavaScript", "TypeScript", "React"]}
+  },
+  {
+    "id": "hard-prose-company",
+    "text": "Join Contoso Systems as a Data Analyst in our Mumbai office. You will work with SQL, Pandas and NumPy to build weekly reports.",
+    "expected": {"company": "Contoso Systems", "role": "Data Analyst", "location": "Mumbai", "experience_level": null, "job_url": null, "skills": ["SQL", "Pandas", "NumPy"]},
+    "note": "Known limitation: rule-based engine only reads labelled lines and 'X at Y' headlines."
+  },
+  {
+    "id": "hard-synonym-skills",
+    "text": "Role: Cloud Engineer\nCompany: Fabrikam\nLocation: Kochi\nExperience with Amazon Web Services, k8s and PostgreSQL is expected. Familiarity with Postgres tuning is a bonus.",
+    "expected": {"company": "Fabrikam", "role": "Cloud Engineer", "location": "Kochi", "experience_level": null, "job_url": null, "skills": ["AWS", "Kubernetes", "PostgreSQL"]}
+  },
+  {
+    "id": "hard-unknown-skills",
+    "text": "Role: Data Engineer\nCompany: Tailwind Data\nLocation: Delhi\nYou will use Spark, Airflow and Snowflake together with Python and SQL.",
+    "expected": {"company": "Tailwind Data", "role": "Data Engineer", "location": "Delhi", "experience_level": null, "job_url": null, "skills": ["Spark", "Airflow", "Snowflake", "Python", "SQL"]},
+    "note": "Known limitation: fixed skill list does not include Spark, Airflow or Snowflake."
+  }
+]

@@ -115,13 +115,13 @@ def extract_job(text: str) -> dict:
         elif role is None and 3 <= len(first_line) <= 80:
             role = first_line
 
-    if location is None and re.search(r"\bremote\b", text, re.IGNORECASE):
+    if location is None and re.search(r"\bremote(ly)?\b", text, re.IGNORECASE):
         location = "Remote"
 
     lowered = text.lower()
     if re.search(r"\bintern(ship)?\b", lowered):
         level = "Internship"
-    elif re.search(r"\b(fresher|entry[- ]level|graduate)\b", lowered):
+    elif re.search(r"\b(freshers?|entry[- ]level|graduates?)\b", lowered):
         level = "Entry level"
     elif re.search(r"\bsenior\b", lowered):
         level = "Senior"
