@@ -28,7 +28,8 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 59 automated tests, and dependency checks.
+- CI with linting, 77 automated tests, and dependency checks.
+- **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
 
@@ -60,12 +61,36 @@ The built-in provider is called `mock`. It is a **rule-based engine** (keyword a
 
 Current limits: the cache and usage log live in memory and reset when the server restarts.
 
+## AI Quality Evaluation (LLMOps)
+
+A change to the AI rules or prompts can quietly make answers worse. The evaluation suite catches that.
+
+- **Datasets:** `evals/datasets/` holds 32 hand-written cases (12 job postings, 14 recruiter emails, 6 resume matches) with the expected answers.
+- **Scoring:** `python -m evals.run_eval` runs every case through the real pipeline and scores it: per-field accuracy and skill F1 for job extraction, status and date accuracy for emails, and match-percent and missing-skill accuracy for resume matching.
+- **Quality gate:** scores are compared with the minimums in `evals/thresholds.json`. If any score is lower, the command exits with an error and the `AI Evaluation` GitHub Actions workflow fails.
+- **Traceability:** each report records the prompt version used.
+- **In GitHub Actions:** the workflow runs on changes to `app/ai/` or `evals/`, every Monday, and on demand. Results appear on the run summary page and the full report is uploaded as an artifact.
+
+Current scores for the built-in rule-based engine (run `python -m evals.run_eval` to reproduce):
+
+| Task | Key scores |
+|---|---|
+| Job extraction | company 92%, role 92%, location 92%, experience level 100%, skills F1 96% |
+| Email analysis | status 86%, dates 100% |
+| Resume match | match percent 100%, missing skills 100% |
+
+**Read these honestly.** The datasets are small and written by the project author, and some cases were chosen because the rule-based engine is known to fail them (for example, a job post written as prose instead of labelled lines, a polite rejection with no usual keywords, and skills outside the fixed list). The scores show that the current rules did not get worse. They do not measure accuracy on real emails or postings.
+
+The weekly run is more useful once a real model is connected, because a real model can change behaviour without any change to this repository.
+
 ## Project Structure
 
 ```text
 job-application-tracker/
 │
-├── .github/workflows/ci.yml
+├── .github/workflows/
+│   ├── ci.yml                  # lint, tests, dependency check
+│   └── ai-evals.yml            # AI quality gate
 │
 ├── app/
 │   ├── ai/
@@ -81,6 +106,11 @@ job-application-tracker/
 │   ├── models.py
 │   └── schemas.py
 │
+├── evals/
+│   ├── datasets/               # expected answers for each AI task
+│   ├── run_eval.py             # scoring and quality gate
+│   └── thresholds.json         # minimum acceptable scores
+│
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
@@ -89,7 +119,8 @@ job-application-tracker/
 ├── tests/
 │   ├── conftest.py
 │   ├── test_applications.py
-│   └── test_ai.py
+│   ├── test_ai.py
+│   └── test_evals.py
 │
 ├── .env.example
 ├── .gitignore
@@ -151,6 +182,8 @@ The default list order is newest applied date first.
 
 Superseded runs on the same branch are cancelled automatically. The tests use in-memory SQLite and never need a database or an API key.
 
+A second workflow, `AI Evaluation` (`.github/workflows/ai-evals.yml`), scores the AI features and fails if quality drops. It runs when `app/ai/` or `evals/` change, weekly on Mondays, and on demand.
+
 ## Installation and Setup
 
 ### 1. Clone the repository
@@ -194,6 +227,7 @@ uvicorn app.main:app --reload
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ruff check .
+python -m evals.run_eval
 ```
 
 The test suite always uses an in-memory SQLite database. It ignores `DATABASE_URL`, so it can never touch your real data.
@@ -213,13 +247,13 @@ The test suite always uses an in-memory SQLite database. It ignores `DATABASE_UR
 - Understand relational database integration.
 - Develop a simple frontend and backend application.
 - Practice Git and GitHub version control.
-- Automate linting and testing with GitHub Actions.
+- Automate linting, testing and AI quality evaluation with GitHub Actions.
 - Learn how to build AI features with validation, versioned prompts, caching and usage tracking.
 
 ## Future Improvements
 
 - Connect a real language model by registering a provider.
-- Evaluation dataset and CI job that checks AI output quality.
+- Grow the evaluation datasets with real (anonymised) examples.
 - Frontend controls for search, filters and sorting.
 - Frontend panels for resume match and message drafts.
 - Follow-up dates and database migrations.

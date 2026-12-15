@@ -1,0 +1,88 @@
+name: AI Evaluation
+
+# Scores the AI features against the datasets in evals/datasets and fails
+# the run if quality drops below evals/thresholds.json. Uses the free,
+# deterministic mock provider, so it needs no API key and costs nothing.
+#
+# The weekly schedule matters most once a real model provider is connected,
+# because real models can change behaviour without any change to this repo.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/ai/**"
+      - "evals/**"
+      - ".github/workflows/ai-evals.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/ai/**"
+      - "evals/**"
+      - ".github/workflows/ai-evals.yml"
+
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    name: Evaluate AI quality
+    runs-on: ubuntu-latest
+
+    env:
+      AI_PROVIDER: mock
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run AI evaluation
+        run: >
+          python -m evals.run_eval
+          --out eval-report.json
+          --summary eval-summary.md
+
+      - name: Show results on the run summary page
+        if: always()
+        run: |
+          if [ -f eval-summary.md ]; then
+            echo "## AI evaluation results" >> "$GITHUB_STEP_SUMMARY"
+            cat eval-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the full report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-eval-report
+          path: |
+            eval-report.json
+            eval-summary.md
+          if-no-files-found: ignore
+          retention-days: 30

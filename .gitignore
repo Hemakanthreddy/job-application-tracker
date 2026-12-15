@@ -3,3 +3,7 @@ __pycache__/
 *.py[cod]
 .env
 .pytest_cache/
+
+# Local evaluation output
+eval-report.json
+eval-summary.md
