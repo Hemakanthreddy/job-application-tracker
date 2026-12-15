@@ -95,6 +95,46 @@
             </article>
         </section>
 
+        <section id="ai-assistant" class="panel ai-panel">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">AI ASSISTANT</p>
+                    <h2>Save time with suggestions</h2>
+                    <p class="muted">
+                        Suggestions only. Nothing is saved until you review it
+                        and press Save. Currently runs on a built-in
+                        rule-based engine.
+                    </p>
+                </div>
+                <span class="section-symbol">✦</span>
+            </div>
+
+            <div class="ai-grid">
+                <div class="ai-card">
+                    <h3>Auto-fill from a job posting</h3>
+                    <textarea id="ai-job-text" rows="6"
+                        placeholder="Paste the job description here..."></textarea>
+                    <button type="button" id="ai-extract-button" class="secondary-button">
+                        Auto-fill the form
+                    </button>
+                    <div id="ai-job-result" class="ai-result" role="status" hidden></div>
+                </div>
+
+                <div class="ai-card">
+                    <h3>Understand a recruiter email</h3>
+                    <textarea id="ai-email-text" rows="6"
+                        placeholder="Paste the email here..."></textarea>
+                    <button type="button" id="ai-email-button" class="secondary-button">
+                        Suggest a status
+                    </button>
+                    <div id="ai-email-result" class="ai-result" role="status" hidden></div>
+                    <button type="button" id="ai-apply-button" class="secondary-button" hidden>
+                        Use suggestion in the form
+                    </button>
+                </div>
+            </div>
+        </section>
+
         <section id="add-application" class="panel form-panel">
             <div class="section-heading">
                 <div>
