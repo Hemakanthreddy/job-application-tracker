@@ -23,12 +23,12 @@ The application helps users manage job applications through REST APIs and a simp
 
 - Create, view, update (full and partial), and delete job applications.
 - Track application status: Applied, Interview, Assessment, Offer, and Rejected.
-- Search by company, role or notes; filter by status; sort and paginate.
+- Search by company, role or notes; filter by status; sort and paginate. The web page has a search box, status filter and sort menu, and the summary cards always show totals for all applications.
 - Statistics endpoint with per-status counts, response rate and offer rate.
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 77 automated tests, and dependency checks.
+- CI with linting, 82 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -43,7 +43,7 @@ The AI features give **suggestions only**. Nothing is saved or changed until you
 | Message drafts | `POST /ai/draft` | Writes an editable cover letter, follow-up, or recruiter message in a formal, friendly or concise tone. |
 | Usage | `GET /ai/usage` | Call counts, cache hits, failures, average latency and token estimates. Input text is never logged. |
 
-The web page has panels for job extraction and email analysis. Resume match and drafts are available through the API at `/docs`.
+The web page has a panel for each feature: job posting auto-fill, email status suggestions, resume match, and message drafts. Drafts open in an editable box with a copy button, and can fall back to the company and role in the form below.
 
 ### Important: what powers it today
 
@@ -120,7 +120,8 @@ job-application-tracker/
 │   ├── conftest.py
 │   ├── test_applications.py
 │   ├── test_ai.py
-│   └── test_evals.py
+│   ├── test_evals.py
+│   └── test_frontend.py
 │
 ├── .env.example
 ├── .gitignore
@@ -254,8 +255,7 @@ The test suite always uses an in-memory SQLite database. It ignores `DATABASE_UR
 
 - Connect a real language model by registering a provider.
 - Grow the evaluation datasets with real (anonymised) examples.
-- Frontend controls for search, filters and sorting.
-- Frontend panels for resume match and message drafts.
+- Browser-based end-to-end tests for the frontend.
 - Follow-up dates and database migrations.
 - Cloud deployment.
 

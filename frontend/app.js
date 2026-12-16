@@ -7,8 +7,17 @@ const message = document.getElementById("message");
 const submitButton = document.getElementById("submit-button");
 const cancelEditButton = document.getElementById("cancel-edit");
 
+const listControls = document.getElementById("list-controls");
+const searchInput = document.getElementById("search-input");
+const statusFilter = document.getElementById("status-filter");
+const sortSelect = document.getElementById("sort-select");
+const clearFiltersButton = document.getElementById("clear-filters");
+const tableWrap = document.querySelector(".table-wrap");
+
 let applications = [];
 let editingId = null;
+let latestListRequest = 0;
+let searchTimer = null;
 
 const today = new Date();
 const localToday = new Date(
@@ -58,18 +67,53 @@ async function apiRequest(url, options = {}) {
     return response.json();
 }
 
+function hasActiveFilters() {
+    return searchInput.value.trim() !== "" || statusFilter.value !== "";
+}
+
+function buildListUrl() {
+    const params = new URLSearchParams();
+    const query = searchInput.value.trim();
+
+    if (query) {
+        params.set("q", query);
+    }
+
+    if (statusFilter.value) {
+        params.set("status", statusFilter.value);
+    }
+
+    params.set("sort", sortSelect.value);
+
+    return `${API_URL}?${params}`;
+}
+
 async function loadApplications() {
-    applicationsBody.innerHTML = `
-        <tr>
-            <td colspan="5" class="empty-state">Loading applications...</td>
-        </tr>
-    `;
+    // Only the newest request may update the page, so a slow earlier
+    // response can never overwrite the results of a later search.
+    const requestId = ++latestListRequest;
+
+    tableWrap.classList.add("is-loading");
+    clearFiltersButton.hidden = !hasActiveFilters();
+
+    // The summary cards use their own request and ignore failures, so a
+    // problem there never hides the list.
+    loadStatistics().catch(() => {});
 
     try {
-        applications = await apiRequest(API_URL);
+        const loaded = await apiRequest(buildListUrl());
+
+        if (requestId !== latestListRequest) {
+            return;
+        }
+
+        applications = loaded;
         renderApplications();
-        updateStatistics();
     } catch (error) {
+        if (requestId !== latestListRequest) {
+            return;
+        }
+
         applicationsBody.innerHTML = `
             <tr>
                 <td colspan="5" class="empty-state">
@@ -78,6 +122,10 @@ async function loadApplications() {
             </tr>
         `;
         showMessage(error.message, "error");
+    } finally {
+        if (requestId === latestListRequest) {
+            tableWrap.classList.remove("is-loading");
+        }
     }
 }
 
@@ -90,7 +138,9 @@ function renderApplications() {
 
         cell.colSpan = 5;
         cell.className = "empty-state";
-        cell.textContent = "No applications yet. Add your first application above.";
+        cell.textContent = hasActiveFilters()
+            ? "No applications match your search or filter."
+            : "No applications yet. Add your first application above.";
 
         row.appendChild(cell);
         applicationsBody.appendChild(row);
@@ -164,21 +214,24 @@ function renderApplications() {
         applicationsBody.appendChild(row);
     });
 
-    document.getElementById("result-count").textContent =
-        `${applications.length} application${applications.length === 1 ? "" : "s"}`;
+    const noun = applications.length === 1 ? "application" : "applications";
+
+    document.getElementById("result-count").textContent = hasActiveFilters()
+        ? `${applications.length} matching ${noun}`
+        : `${applications.length} ${noun}`;
 }
 
-function updateStatistics() {
-    document.getElementById("total-count").textContent = applications.length;
+// The summary cards always show totals for ALL applications, so they come
+// from the stats endpoint and do not change when the list is filtered.
+async function loadStatistics() {
+    const stats = await apiRequest(`${API_URL}/stats`);
 
+    document.getElementById("total-count").textContent = stats.total;
     document.getElementById("interview-count").textContent =
-        applications.filter(item => item.status === "Interview").length;
-
-    document.getElementById("offer-count").textContent =
-        applications.filter(item => item.status === "Offer").length;
-
+        stats.by_status.Interview;
+    document.getElementById("offer-count").textContent = stats.by_status.Offer;
     document.getElementById("rejected-count").textContent =
-        applications.filter(item => item.status === "Rejected").length;
+        stats.by_status.Rejected;
 }
 
 form.addEventListener("submit", async event => {
@@ -317,6 +370,32 @@ cancelEditButton.addEventListener("click", () => {
 document.getElementById("refresh-button").addEventListener("click", () => {
     clearMessage();
     loadApplications();
+});
+
+// Wait until typing pauses before asking the server, so each keystroke
+// does not trigger its own request.
+searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadApplications, 300);
+});
+
+statusFilter.addEventListener("change", loadApplications);
+sortSelect.addEventListener("change", loadApplications);
+
+// Pressing Enter in the search box searches immediately instead of
+// submitting the page.
+listControls.addEventListener("submit", event => {
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    loadApplications();
+});
+
+clearFiltersButton.addEventListener("click", () => {
+    clearTimeout(searchTimer);
+    searchInput.value = "";
+    statusFilter.value = "";
+    loadApplications();
+    searchInput.focus();
 });
 
 loadApplications();
@@ -494,4 +573,151 @@ aiApplyButton.addEventListener("click", () => {
     document.getElementById("add-application").scrollIntoView({
         behavior: "smooth"
     });
+});
+
+
+/* ---------- AI assistant: resume match and message drafts ---------- */
+
+const aiMatchResume = document.getElementById("ai-match-resume");
+const aiMatchJob = document.getElementById("ai-match-job");
+const aiMatchButton = document.getElementById("ai-match-button");
+const aiMatchResult = document.getElementById("ai-match-result");
+
+const aiDraftButton = document.getElementById("ai-draft-button");
+const aiDraftResult = document.getElementById("ai-draft-result");
+const aiDraftEditor = document.getElementById("ai-draft-editor");
+const aiDraftBody = document.getElementById("ai-draft-body");
+const aiDraftCopy = document.getElementById("ai-draft-copy");
+
+async function postAi(path, body) {
+    return apiRequest(`/ai/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+}
+
+aiMatchButton.addEventListener("click", async () => {
+    const resumeText = aiMatchResume.value.trim();
+    const jobText = aiMatchJob.value.trim();
+
+    if (resumeText.length < 20 || jobText.length < 20) {
+        showAiResult(aiMatchResult, [
+            "Paste both your resume and the job description first."
+        ], true);
+        return;
+    }
+
+    aiMatchButton.disabled = true;
+    aiMatchButton.textContent = "Checking...";
+
+    try {
+        const { result } = await postAi("match-resume", {
+            resume_text: resumeText,
+            job_text: jobText
+        });
+
+        const lines = [`Match: ${result.match_percent}%`];
+
+        if (result.matched_skills.length > 0) {
+            lines.push(`You have: ${result.matched_skills.join(", ")}`);
+        }
+
+        if (result.missing_skills.length > 0) {
+            lines.push(`Missing: ${result.missing_skills.join(", ")}`);
+        }
+
+        result.suggestions.forEach(suggestion => lines.push(`• ${suggestion}`));
+
+        if (result.note) {
+            lines.push(result.note);
+        }
+
+        showAiResult(aiMatchResult, lines);
+    } catch (error) {
+        showAiResult(aiMatchResult, [error.message], true);
+    } finally {
+        aiMatchButton.disabled = false;
+        aiMatchButton.textContent = "Check match";
+    }
+});
+
+aiDraftButton.addEventListener("click", async () => {
+    const company = document.getElementById("ai-draft-company").value.trim()
+        || document.getElementById("company").value.trim();
+    const role = document.getElementById("ai-draft-role").value.trim()
+        || document.getElementById("role").value.trim();
+
+    aiDraftEditor.hidden = true;
+
+    if (!company || !role) {
+        showAiResult(aiDraftResult, [
+            "Enter a company and a role here, or fill them in the form below."
+        ], true);
+        return;
+    }
+
+    const body = {
+        kind: document.getElementById("ai-draft-kind").value,
+        tone: document.getElementById("ai-draft-tone").value,
+        company,
+        role
+    };
+
+    const name = document.getElementById("ai-draft-name").value.trim();
+
+    if (name) {
+        body.candidate_name = name;
+    }
+
+    if (document.getElementById("ai-draft-use-skills").checked) {
+        const resumeText = aiMatchResume.value.trim();
+        const jobText = aiMatchJob.value.trim();
+
+        if (resumeText.length < 20 || jobText.length < 20) {
+            showAiResult(aiDraftResult, [
+                "To mention matching skills, paste your resume and the job " +
+                "description in the match box first."
+            ], true);
+            return;
+        }
+
+        body.resume_text = resumeText;
+        body.job_text = jobText;
+    }
+
+    aiDraftButton.disabled = true;
+    aiDraftButton.textContent = "Writing...";
+
+    try {
+        const { result } = await postAi("draft", body);
+
+        showAiResult(aiDraftResult, [
+            result.subject ? `Subject: ${result.subject}` : "No subject line needed.",
+            "Review and edit the text below before you use it."
+        ]);
+
+        aiDraftBody.value = result.body;
+        aiDraftEditor.hidden = false;
+    } catch (error) {
+        showAiResult(aiDraftResult, [error.message], true);
+    } finally {
+        aiDraftButton.disabled = false;
+        aiDraftButton.textContent = "Write draft";
+    }
+});
+
+aiDraftCopy.addEventListener("click", async () => {
+    try {
+        await navigator.clipboard.writeText(aiDraftBody.value);
+        aiDraftCopy.textContent = "Copied";
+    } catch {
+        // Clipboard access can be blocked, so fall back to manual copy.
+        aiDraftBody.select();
+        aiDraftCopy.textContent = "Press Ctrl+C to copy";
+    }
+
+    setTimeout(() => {
+        aiDraftCopy.textContent = "Copy to clipboard";
+    }, 2000);
 });

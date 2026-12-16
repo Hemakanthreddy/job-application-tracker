@@ -1,0 +1,53 @@
+"""Cheap guards for the plain HTML/JS frontend, which has no browser tests."""
+
+import re
+from pathlib import Path
+
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+
+def _html() -> str:
+    return (FRONTEND / "index.html").read_text(encoding="utf-8")
+
+
+def _js() -> str:
+    return (FRONTEND / "app.js").read_text(encoding="utf-8")
+
+
+def test_index_starts_with_doctype_and_has_no_markdown_fences():
+    # A stray ```html line before the doctype makes browsers print it as
+    # text and fall back to quirks mode.
+    html = _html()
+
+    assert html.startswith("<!DOCTYPE html>")
+    assert "```" not in html
+
+
+def test_home_page_is_served_starting_with_the_doctype(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.text.startswith("<!DOCTYPE html>")
+
+
+def test_every_element_id_used_by_the_script_exists_in_the_page():
+    html_ids = set(re.findall(r'\bid="([^"]+)"', _html()))
+    script_ids = set(re.findall(r'getElementById\("([^"]+)"\)', _js()))
+
+    assert script_ids, "expected the script to look up elements by id"
+    assert script_ids - html_ids == set()
+
+
+def test_element_ids_in_the_page_are_unique():
+    ids = re.findall(r'\bid="([^"]+)"', _html())
+
+    assert len(ids) == len(set(ids))
+
+
+def test_list_controls_offer_every_status_and_sort_option():
+    html = _html()
+
+    for status in ("Applied", "Interview", "Assessment", "Offer", "Rejected"):
+        assert f'<option value="{status}">' in html
+    for sort in ("newest", "oldest", "company"):
+        assert f'<option value="{sort}">' in html
