@@ -10,6 +10,9 @@ Usage:
     python -m evals.run_eval                  # run and print a table
     python -m evals.run_eval --out report.json --summary summary.md
 
+    # Try a real model (set AI_PROVIDER=ollama in .env) without failing:
+    python -m evals.run_eval --report-only
+
 The datasets are small, hand-written and synthetic. They catch regressions
 in the current rules or prompts; they do not measure real-world accuracy.
 """
@@ -20,7 +23,9 @@ import sys
 from pathlib import Path
 
 from app.ai import schemas
-from app.ai.service import response_cache, run_task, usage_log
+from app.ai.prompts import load_prompt
+from app.ai.providers import ProviderError, get_provider
+from app.ai.service import AIOutputError, response_cache, run_task, usage_log
 
 EVAL_DIR = Path(__file__).resolve().parent
 DATASET_DIR = EVAL_DIR / "datasets"
@@ -31,6 +36,28 @@ PERCENT_TOLERANCE = 5  # match_percent counts as correct within +/- 5 points
 
 def load_cases(name: str) -> list[dict]:
     return json.loads((DATASET_DIR / f"{name}.json").read_text("utf-8"))
+
+
+def _ask(task: str, payload: dict, schema):
+    """Run one case. Returns (result, meta), or (None, None) when the model's
+    answer was unusable, so one bad answer counts as a failed case instead of
+    stopping the whole run. A provider that cannot be reached still stops it.
+    """
+    try:
+        return run_task(task, payload, schema)
+    except AIOutputError:
+        return None, None
+
+
+def _unusable_case(case_id: str, task: str) -> dict:
+    return {
+        "id": case_id,
+        "passed": False,
+        "problems": [
+            "the model returned output that does not match the expected format"
+        ],
+        "prompt_version": load_prompt(task)[0],
+    }
 
 
 def _norm(value):
@@ -67,11 +94,18 @@ def eval_extract_job(cases: list[dict]) -> tuple[dict, list[dict]]:
     details = []
 
     for case in cases:
-        result, meta = run_task(
+        result, meta = _ask(
             "extract_job", {"text": case["text"]}, schemas.JobExtraction
         )
         expected = case["expected"]
         problems = []
+
+        if result is None:
+            for name in fields:
+                field_hits[name].append(0.0)
+            skill_f1.append(0.0)
+            details.append(_unusable_case(case["id"], "extract_job"))
+            continue
 
         for name in fields:
             ok = _norm(getattr(result, name)) == _norm(expected[name])
@@ -109,11 +143,17 @@ def eval_parse_email(cases: list[dict]) -> tuple[dict, list[dict]]:
     details = []
 
     for case in cases:
-        result, meta = run_task(
+        result, meta = _ask(
             "parse_email", {"text": case["text"]}, schemas.EmailAnalysis
         )
         expected = case["expected"]
         problems = []
+
+        if result is None:
+            status_hits.append(0.0)
+            date_hits.append(0.0)
+            details.append(_unusable_case(case["id"], "parse_email"))
+            continue
 
         status_ok = result.suggested_status == expected["suggested_status"]
         dates_ok = sorted(result.dates) == sorted(expected["dates"])
@@ -149,13 +189,19 @@ def eval_match_resume(cases: list[dict]) -> tuple[dict, list[dict]]:
     details = []
 
     for case in cases:
-        result, meta = run_task(
+        result, meta = _ask(
             "match_resume",
             {"resume_text": case["resume_text"], "job_text": case["job_text"]},
             schemas.ResumeMatch,
         )
         expected = case["expected"]
         problems = []
+
+        if result is None:
+            percent_hits.append(0.0)
+            missing_f1.append(0.0)
+            details.append(_unusable_case(case["id"], "match_resume"))
+            continue
 
         percent_ok = (
             abs(result.match_percent - expected["match_percent"])
@@ -202,7 +248,7 @@ def run_all() -> dict:
     response_cache.clear()  # a cached answer would hide a regression
     usage_log.clear()
 
-    report: dict = {"tasks": {}}
+    report: dict = {"provider": get_provider().name, "tasks": {}}
 
     for task, evaluate in TASKS.items():
         cases = load_cases(task)
@@ -243,8 +289,15 @@ def check_thresholds(report: dict, thresholds: dict) -> list[str]:
     return failures
 
 
-def render_table(report: dict, failures: list[str]) -> str:
-    lines = ["| Task | Cases | Metric | Score |", "|---|---|---|---|"]
+def render_table(
+    report: dict, failures: list[str], enforced: bool = True
+) -> str:
+    lines = [
+        f"AI provider: `{report['provider']}`",
+        "",
+        "| Task | Cases | Metric | Score |",
+        "|---|---|---|---|",
+    ]
 
     for task, data in report["tasks"].items():
         for index, (metric, value) in enumerate(data["metrics"].items()):
@@ -262,9 +315,15 @@ def render_table(report: dict, failures: list[str]) -> str:
         )
     )
     lines.append("")
-    lines.append(
-        "**Result: FAILED**" if failures else "**Result: passed all thresholds**"
-    )
+    if not failures:
+        lines.append("**Result: passed all thresholds**")
+    elif enforced:
+        lines.append("**Result: FAILED**")
+    else:
+        lines.append(
+            "**Result: below the minimum scores (not enforced because of "
+            "--report-only)**"
+        )
     for failure in failures:
         lines.append(f"- {failure}")
 
@@ -292,12 +351,22 @@ def main(argv: list[str] | None = None) -> int:
         "--thresholds", default=str(THRESHOLD_FILE),
         help="JSON file with minimum scores"
     )
+    parser.add_argument(
+        "--report-only", action="store_true",
+        help="print the scores but do not fail when they are below the "
+             "minimums (useful when trying a real model for the first time)"
+    )
     args = parser.parse_args(argv)
 
-    report = run_all()
+    try:
+        report = run_all()
+    except ProviderError as error:
+        print(f"Cannot run the evaluation: {error}", file=sys.stderr)
+        return 2
+
     thresholds = json.loads(Path(args.thresholds).read_text("utf-8"))
     failures = check_thresholds(report, thresholds)
-    table = render_table(report, failures)
+    table = render_table(report, failures, enforced=not args.report_only)
 
     print(table)
 
@@ -306,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary:
         Path(args.summary).write_text(table + "\n", "utf-8")
 
-    return 1 if failures else 0
+    return 1 if failures and not args.report_only else 0
 
 
 if __name__ == "__main__":

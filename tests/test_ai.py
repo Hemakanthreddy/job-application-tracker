@@ -7,7 +7,7 @@ from app.ai.service import response_cache, usage_log
 
 @pytest.fixture(autouse=True)
 def reset_ai_state(monkeypatch):
-    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "mock")
     response_cache.clear()
     usage_log.clear()
     yield

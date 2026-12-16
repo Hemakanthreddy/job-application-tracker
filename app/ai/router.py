@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.ai import schemas
-from app.ai.providers import ProviderNotConfiguredError
+from app.ai.providers import ProviderError, get_provider
 from app.ai.service import AIOutputError, run_task, usage_log
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -10,7 +10,8 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 def _run(task: str, payload: dict, schema):
     try:
         return run_task(task, payload, schema)
-    except ProviderNotConfiguredError as error:
+    except ProviderError as error:
+        # The message is written for users: "Could not connect to Ollama..."
         raise HTTPException(status_code=503, detail=str(error)) from error
     except AIOutputError as error:
         raise HTTPException(
@@ -56,9 +57,38 @@ def draft_message(body: schemas.DraftInput):
     return {"result": result, "meta": meta}
 
 
+@router.get("/status", response_model=schemas.AIStatus)
+def ai_status(check: bool = False):
+    """Which AI engine is in use.
+
+    Add ?check=true to also test the connection, for example whether Ollama
+    is running and the chosen model has been downloaded.
+    """
+    try:
+        provider = get_provider()
+    except ProviderError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+    engine = getattr(provider, "kind", "language model")
+    model = getattr(provider, "model", None)
+
+    if check and hasattr(provider, "check"):
+        found = provider.check()
+        return schemas.AIStatus(
+            provider=found.provider, engine=engine, model=found.model,
+            reachable=found.reachable, model_available=found.model_available,
+            message=found.message,
+        )
+
+    return schemas.AIStatus(
+        provider=provider.name, engine=engine, model=model,
+        message=f"Using {provider.name}. Add ?check=true to test the connection.",
+    )
+
+
 @router.get("/usage", response_model=schemas.UsageSummary)
 def usage():
-    """Call counts, cache hits, latency and token estimates.
+    """Call counts, cache hits, failures, latency and token estimates.
 
     Input text is never recorded here.
     """

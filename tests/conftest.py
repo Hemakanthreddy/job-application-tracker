@@ -4,6 +4,9 @@ import os
 # DATABASE_URL exists in the environment or in .env. This guarantees the
 # test suite can never touch real data.
 os.environ["DATABASE_URL"] = "sqlite://"
+# Likewise, tests always use the free rule-based AI engine, even if a
+# developer's .env selects a real model.
+os.environ["AI_PROVIDER"] = "mock"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

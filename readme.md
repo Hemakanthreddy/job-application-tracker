@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 84 automated tests, and dependency checks.
+- CI with linting, 116 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -49,6 +49,35 @@ On the web page the assistant is a collapsed panel at the bottom (open it from t
 
 The built-in provider is called `mock`. It is a **rule-based engine** (keyword and pattern matching), not a language model. It is free, needs no API key, and gives the same answer every time, which makes the whole pipeline testable. It is less capable than a real model: it only knows a fixed list of skills, and the resume match is a keyword estimate that does not judge the quality of your experience.
 
+### Use a real language model (Ollama, free, on your own PC)
+
+By default the assistant uses the rule-based engine above. You can switch to a real language model running **on your own computer** with [Ollama](https://ollama.com). It is free, needs no API key, and the text you paste never leaves your machine.
+
+1. Install Ollama and start it.
+2. Download a model once: `ollama pull llama3.2`
+3. Add to your local `.env` (see `.env.example`):
+
+   ```env
+   AI_PROVIDER=ollama
+   OLLAMA_MODEL=llama3.2
+   ```
+
+4. Restart the app and open `http://localhost:8000/ai/status?check=true`. It should say Ollama is running and the model is ready. The AI panel on the page then says which model it uses.
+
+Optional settings: `OLLAMA_BASE_URL` (default `http://localhost:11434`) and `OLLAMA_TIMEOUT` (seconds, default 120; the first answer is slow while the model loads).
+
+If Ollama is not running, the model is missing or it takes too long, the AI panel shows a clear error (for example "Could not connect to Ollama... Is Ollama running?") instead of quietly switching to the rule-based engine. Set `AI_PROVIDER=mock` to go back.
+
+To measure how a model does on the evaluation datasets without failing on the thresholds:
+
+```bash
+python -m evals.run_eval --report-only
+```
+
+A real run makes 32 model calls and can take several minutes on a CPU.
+
+**Be honest about quality:** small local models are less predictable than hosted ones. The Ollama integration is tested against a simulated Ollama server in the automated tests (CI never needs Ollama), but the prompts were first written for the rule-based engine and may need tuning for your model. Use the evaluation scores to decide, not a feeling.
+
 ### How the AI pipeline is built
 
 - **Provider-neutral:** the app talks to an `LLMProvider` interface (`app/ai/providers.py`). A real model can be added by writing one class and calling `register_provider(...)`, then setting `AI_PROVIDER`. No other code changes.
@@ -57,7 +86,7 @@ The built-in provider is called `mock`. It is a **rule-based engine** (keyword a
 - **Caching:** identical requests are served from an in-memory cache, separately per provider.
 - **Usage tracking:** latency, token estimates, cache hits and failures are recorded without storing the text sent.
 - **Input limits:** text fields have minimum and maximum lengths. Prompts tell the model to treat pasted text as data, not instructions.
-- **Privacy:** pasted text is not stored by this app. If you later connect an external model, the text you paste will be sent to that provider.
+- **Privacy:** pasted text is not stored by this app. With `mock` or Ollama it stays on your computer. If you later connect an external hosted model, the text you paste will be sent to that provider.
 
 Current limits: the cache and usage log live in memory and reset when the server restarts.
 
@@ -97,7 +126,7 @@ job-application-tracker/
 │   │   ├── prompts/            # versioned prompt files
 │   │   ├── heuristics.py       # rule-based logic for the mock provider
 │   │   ├── prompts.py          # prompt loading and versions
-│   │   ├── providers.py        # provider interface, mock provider, registry
+│   │   ├── providers.py        # provider interface, mock + Ollama providers, registry
 │   │   ├── router.py           # /ai endpoints
 │   │   ├── schemas.py          # AI request and response models
 │   │   └── service.py          # validation, retry, cache, usage log
@@ -121,6 +150,7 @@ job-application-tracker/
 │   ├── test_applications.py
 │   ├── test_ai.py
 │   ├── test_evals.py
+│   ├── test_ollama.py
 │   └── test_frontend.py
 │
 ├── .env.example
@@ -142,7 +172,7 @@ job-application-tracker/
     HTML / CSS / JS
          |
          v
-    FastAPI Backend ----> AI service ----> Provider (mock today)
+    FastAPI Backend ----> AI service ----> Provider (mock or Ollama)
          |                (validation, cache, usage log)
          v
       PostgreSQL
@@ -214,7 +244,7 @@ Replace the example credentials with your local PostgreSQL details.
 
 **Important:** Never commit `.env` or expose database credentials on GitHub.
 
-Optional: set `AI_PROVIDER=mock` (the default) to choose the AI provider.
+Optional: set `AI_PROVIDER=mock` (the default, rule-based) or `AI_PROVIDER=ollama` to choose the AI engine. See "Use a real language model" above.
 
 ### 4. Start the application
 

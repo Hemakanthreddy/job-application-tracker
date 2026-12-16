@@ -90,6 +90,21 @@ class DraftResponse(BaseModel):
     meta: AIMeta
 
 
+# ---------- status ----------
+
+class AIStatus(BaseModel):
+    provider: str
+    engine: Literal["rule-based", "language model"]
+    model: str | None = None
+    reachable: bool | None = Field(
+        default=None, description="Only set when ?check=true was used."
+    )
+    model_available: bool | None = Field(
+        default=None, description="Only set when ?check=true was used."
+    )
+    message: str
+
+
 # ---------- usage ----------
 
 class UsageEvent(BaseModel):

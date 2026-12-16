@@ -9,7 +9,7 @@ from evals import run_eval
 
 @pytest.fixture(autouse=True)
 def mock_provider(monkeypatch):
-    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "mock")
 
 
 # ---------- datasets are well formed ----------
@@ -99,8 +99,17 @@ def test_gate_fails_when_the_provider_returns_invalid_output(monkeypatch):
     monkeypatch.setitem(providers._REGISTRY, "broken", Broken)
     monkeypatch.setenv("AI_PROVIDER", "broken")
 
-    with pytest.raises(Exception):  # noqa: B017 - any pipeline error is a failure
-        run_eval.run_all()
+    report = run_eval.run_all()
+    failures = run_eval.check_thresholds(
+        report, json.loads(run_eval.THRESHOLD_FILE.read_text("utf-8"))
+    )
+
+    assert failures
+    assert all(
+        not case["passed"]
+        for task in report["tasks"].values()
+        for case in task["details"]
+    )
 
 
 def test_check_thresholds_reports_each_miss_and_missing_metrics():
