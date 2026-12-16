@@ -721,3 +721,21 @@ aiDraftCopy.addEventListener("click", async () => {
         aiDraftCopy.textContent = "Copy to clipboard";
     }, 2000);
 });
+
+
+/* ---------- AI assistant panel: collapsed until opened ---------- */
+
+const aiPanel = document.getElementById("ai-assistant");
+
+function openAiPanelWhenLinked() {
+    if (window.location.hash === "#ai-assistant") {
+        aiPanel.open = true;
+    }
+}
+
+document.querySelector('a[href="#ai-assistant"]').addEventListener("click", () => {
+    aiPanel.open = true;
+});
+
+window.addEventListener("hashchange", openAiPanelWhenLinked);
+openAiPanelWhenLinked();

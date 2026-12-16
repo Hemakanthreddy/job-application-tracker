@@ -130,6 +130,9 @@ a {
 .main-content {
     max-width: 1600px;
     margin-left: 248px;
+    /* The page was designed while an old stray line sat above it (21px of
+       space). Kept explicitly so the spacing looks exactly as before. */
+    margin-top: 21px;
     padding: 32px 42px;
 }
 
@@ -1013,4 +1016,53 @@ footer {
     .ai-fields {
         grid-template-columns: 1fr;
     }
+}
+
+/* ---------- AI assistant: collapsed by default, at the bottom ---------- */
+
+.ai-summary {
+    margin-bottom: 0;
+    list-style: none;
+    cursor: pointer;
+}
+
+.ai-summary::-webkit-details-marker {
+    display: none;
+}
+
+.ai-summary:focus-visible {
+    outline: 2px solid #8d83f5;
+    outline-offset: 6px;
+    border-radius: 12px;
+}
+
+.ai-panel[open] > .ai-summary {
+    margin-bottom: 25px;
+}
+
+.ai-summary-side {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 12px;
+}
+
+.ai-toggle {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ai-toggle::before {
+    content: "Show ▾";
+}
+
+.ai-panel[open] .ai-toggle::before {
+    content: "Hide ▴";
+}
+
+/* Space under the form's Save button, as in the original design. Older
+   browser modes added this automatically; it is explicit now. */
+#application-form {
+    margin-bottom: 16px;
 }

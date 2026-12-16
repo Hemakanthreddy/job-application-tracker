@@ -21,6 +21,7 @@
             <a href="#overview" class="nav-link active">▦ Dashboard</a>
             <a href="#applications" class="nav-link">▤ Applications</a>
             <a href="#add-application" class="nav-link">＋ Add Application</a>
+            <a href="#ai-assistant" class="nav-link">✦ AI Assistant</a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -92,110 +93,6 @@
                 <h3 id="rejected-count">0</h3>
                 <p>Applications closed</p>
             </article>
-        </section>
-
-        <section id="ai-assistant" class="panel ai-panel">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">AI ASSISTANT</p>
-                    <h2>Save time with suggestions</h2>
-                    <p class="muted">
-                        Suggestions only. Nothing is saved until you review it
-                        and press Save. Currently runs on a built-in
-                        rule-based engine.
-                    </p>
-                </div>
-                <span class="section-symbol">✦</span>
-            </div>
-
-            <div class="ai-grid">
-                <div class="ai-card">
-                    <h3>Auto-fill from a job posting</h3>
-                    <textarea id="ai-job-text" rows="6"
-                        placeholder="Paste the job description here..."></textarea>
-                    <button type="button" id="ai-extract-button" class="secondary-button">
-                        Auto-fill the form
-                    </button>
-                    <div id="ai-job-result" class="ai-result" role="status" hidden></div>
-                </div>
-
-                <div class="ai-card">
-                    <h3>Understand a recruiter email</h3>
-                    <textarea id="ai-email-text" rows="6"
-                        placeholder="Paste the email here..."></textarea>
-                    <button type="button" id="ai-email-button" class="secondary-button">
-                        Suggest a status
-                    </button>
-                    <div id="ai-email-result" class="ai-result" role="status" hidden></div>
-                    <button type="button" id="ai-apply-button" class="secondary-button" hidden>
-                        Use suggestion in the form
-                    </button>
-                </div>
-
-                <div class="ai-card">
-                    <h3>Check how well your resume matches</h3>
-                    <textarea id="ai-match-resume" rows="5"
-                        placeholder="Paste your resume text..."></textarea>
-                    <textarea id="ai-match-job" rows="5"
-                        placeholder="Paste the job description..."></textarea>
-                    <button type="button" id="ai-match-button" class="secondary-button">
-                        Check match
-                    </button>
-                    <div id="ai-match-result" class="ai-result" role="status" hidden></div>
-                    <p class="ai-hint">Your resume text is not stored.</p>
-                </div>
-
-                <div class="ai-card">
-                    <h3>Draft a message</h3>
-                    <div class="ai-fields">
-                        <label>
-                            Type
-                            <select id="ai-draft-kind">
-                                <option value="cover_letter">Cover letter</option>
-                                <option value="follow_up">Follow-up email</option>
-                                <option value="recruiter_message">Recruiter message</option>
-                            </select>
-                        </label>
-                        <label>
-                            Tone
-                            <select id="ai-draft-tone">
-                                <option value="formal">Formal</option>
-                                <option value="friendly">Friendly</option>
-                                <option value="concise">Concise</option>
-                            </select>
-                        </label>
-                        <label>
-                            Company
-                            <input id="ai-draft-company" type="text" maxlength="100"
-                                placeholder="Blank = use the form below">
-                        </label>
-                        <label>
-                            Role
-                            <input id="ai-draft-role" type="text" maxlength="100"
-                                placeholder="Blank = use the form below">
-                        </label>
-                        <label class="ai-fields-wide">
-                            Your name (optional)
-                            <input id="ai-draft-name" type="text" maxlength="100">
-                        </label>
-                    </div>
-                    <label class="ai-check">
-                        <input id="ai-draft-use-skills" type="checkbox">
-                        Mention skills that match (uses the resume and job text from the match box)
-                    </label>
-                    <button type="button" id="ai-draft-button" class="secondary-button">
-                        Write draft
-                    </button>
-                    <div id="ai-draft-result" class="ai-result" role="status" hidden></div>
-                    <div id="ai-draft-editor" class="ai-draft-editor" hidden>
-                        <label for="ai-draft-body">Edit before you use it</label>
-                        <textarea id="ai-draft-body" rows="9"></textarea>
-                        <button type="button" id="ai-draft-copy" class="secondary-button">
-                            Copy to clipboard
-                        </button>
-                    </div>
-                </div>
-            </div>
         </section>
 
         <section id="add-application" class="panel form-panel">
@@ -332,6 +229,113 @@
             </div>
             <p id="result-count" class="result-count">0 applications</p>
         </section>
+
+        <details id="ai-assistant" class="panel ai-panel">
+            <summary class="section-heading ai-summary">
+                <div>
+                    <p class="eyebrow">AI ASSISTANT</p>
+                    <h2>Save time with suggestions</h2>
+                    <p class="muted">
+                        Suggestions only. Nothing is saved until you review it
+                        and press Save. Currently runs on a built-in
+                        rule-based engine.
+                    </p>
+                </div>
+                <span class="ai-summary-side">
+                    <span class="ai-toggle" aria-hidden="true"></span>
+                    <span class="section-symbol">✦</span>
+                </span>
+            </summary>
+
+            <div class="ai-grid">
+                <div class="ai-card">
+                    <h3>Auto-fill from a job posting</h3>
+                    <textarea id="ai-job-text" rows="6"
+                        placeholder="Paste the job description here..."></textarea>
+                    <button type="button" id="ai-extract-button" class="secondary-button">
+                        Auto-fill the form
+                    </button>
+                    <div id="ai-job-result" class="ai-result" role="status" hidden></div>
+                </div>
+
+                <div class="ai-card">
+                    <h3>Understand a recruiter email</h3>
+                    <textarea id="ai-email-text" rows="6"
+                        placeholder="Paste the email here..."></textarea>
+                    <button type="button" id="ai-email-button" class="secondary-button">
+                        Suggest a status
+                    </button>
+                    <div id="ai-email-result" class="ai-result" role="status" hidden></div>
+                    <button type="button" id="ai-apply-button" class="secondary-button" hidden>
+                        Use suggestion in the form
+                    </button>
+                </div>
+
+                <div class="ai-card">
+                    <h3>Check how well your resume matches</h3>
+                    <textarea id="ai-match-resume" rows="5"
+                        placeholder="Paste your resume text..."></textarea>
+                    <textarea id="ai-match-job" rows="5"
+                        placeholder="Paste the job description..."></textarea>
+                    <button type="button" id="ai-match-button" class="secondary-button">
+                        Check match
+                    </button>
+                    <div id="ai-match-result" class="ai-result" role="status" hidden></div>
+                    <p class="ai-hint">Your resume text is not stored.</p>
+                </div>
+
+                <div class="ai-card">
+                    <h3>Draft a message</h3>
+                    <div class="ai-fields">
+                        <label>
+                            Type
+                            <select id="ai-draft-kind">
+                                <option value="cover_letter">Cover letter</option>
+                                <option value="follow_up">Follow-up email</option>
+                                <option value="recruiter_message">Recruiter message</option>
+                            </select>
+                        </label>
+                        <label>
+                            Tone
+                            <select id="ai-draft-tone">
+                                <option value="formal">Formal</option>
+                                <option value="friendly">Friendly</option>
+                                <option value="concise">Concise</option>
+                            </select>
+                        </label>
+                        <label>
+                            Company
+                            <input id="ai-draft-company" type="text" maxlength="100"
+                                placeholder="Blank = use the form below">
+                        </label>
+                        <label>
+                            Role
+                            <input id="ai-draft-role" type="text" maxlength="100"
+                                placeholder="Blank = use the form below">
+                        </label>
+                        <label class="ai-fields-wide">
+                            Your name (optional)
+                            <input id="ai-draft-name" type="text" maxlength="100">
+                        </label>
+                    </div>
+                    <label class="ai-check">
+                        <input id="ai-draft-use-skills" type="checkbox">
+                        Mention skills that match (uses the resume and job text from the match box)
+                    </label>
+                    <button type="button" id="ai-draft-button" class="secondary-button">
+                        Write draft
+                    </button>
+                    <div id="ai-draft-result" class="ai-result" role="status" hidden></div>
+                    <div id="ai-draft-editor" class="ai-draft-editor" hidden>
+                        <label for="ai-draft-body">Edit before you use it</label>
+                        <textarea id="ai-draft-body" rows="9"></textarea>
+                        <button type="button" id="ai-draft-copy" class="secondary-button">
+                            Copy to clipboard
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </details>
 
         <footer>
             <span>CareerTrack · Job Application Tracker</span>
