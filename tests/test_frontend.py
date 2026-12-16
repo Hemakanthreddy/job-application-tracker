@@ -51,3 +51,22 @@ def test_list_controls_offer_every_status_and_sort_option():
         assert f'<option value="{status}">' in html
     for sort in ("newest", "oldest", "company"):
         assert f'<option value="{sort}">' in html
+
+
+def test_dashboard_keeps_original_order_with_ai_panel_last_and_collapsed():
+    # The AI assistant must not push the main form and list down the page.
+    html = _html()
+
+    order = [
+        html.index('id="overview"'),
+        html.index('id="add-application"'),
+        html.index('id="applications"'),
+        html.index('id="ai-assistant"'),
+    ]
+
+    assert order == sorted(order)
+    assert re.search(r'<details id="ai-assistant"(?![^>]*\sopen)[^>]*>', html)
+
+
+def test_sidebar_links_to_the_ai_assistant():
+    assert 'href="#ai-assistant"' in _html()

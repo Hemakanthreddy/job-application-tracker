@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 82 automated tests, and dependency checks.
+- CI with linting, 84 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -43,7 +43,7 @@ The AI features give **suggestions only**. Nothing is saved or changed until you
 | Message drafts | `POST /ai/draft` | Writes an editable cover letter, follow-up, or recruiter message in a formal, friendly or concise tone. |
 | Usage | `GET /ai/usage` | Call counts, cache hits, failures, average latency and token estimates. Input text is never logged. |
 
-The web page has a panel for each feature: job posting auto-fill, email status suggestions, resume match, and message drafts. Drafts open in an editable box with a copy button, and can fall back to the company and role in the form below.
+On the web page the assistant is a collapsed panel at the bottom (open it from the **AI Assistant** link in the sidebar), so the main dashboard stays as it was. It has a panel for each feature: job posting auto-fill, email status suggestions, resume match, and message drafts. Drafts open in an editable box with a copy button, and can fall back to the company and role in the form below.
 
 ### Important: what powers it today
 
