@@ -739,3 +739,19 @@ document.querySelector('a[href="#ai-assistant"]').addEventListener("click", () =
 
 window.addEventListener("hashchange", openAiPanelWhenLinked);
 openAiPanelWhenLinked();
+
+/* Say which engine is really in use (rule-based or a language model). */
+async function showAiEngine() {
+    try {
+        const status = await apiRequest("/ai/status");
+        const note = document.getElementById("ai-engine-note");
+
+        note.textContent = status.engine === "language model" && status.model
+            ? `the language model ${status.model}`
+            : "a built-in rule-based engine";
+    } catch (error) {
+        /* Keep the default wording if the status cannot be read. */
+    }
+}
+
+showAiEngine();

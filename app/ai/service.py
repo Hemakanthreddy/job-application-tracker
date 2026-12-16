@@ -16,7 +16,12 @@ from collections import OrderedDict, deque
 from pydantic import BaseModel, ValidationError
 
 from app.ai.prompts import load_prompt
-from app.ai.providers import LLMRequest, LLMResponse, get_provider
+from app.ai.providers import (
+    LLMRequest,
+    LLMResponse,
+    ProviderError,
+    get_provider,
+)
 from app.ai.schemas import AIMeta, UsageEvent, UsageSummary
 
 logger = logging.getLogger("app.ai")
@@ -145,6 +150,7 @@ def run_task(
         prompt_version=version,
         system_prompt=system_prompt,
         payload=payload,
+        output_schema=schema.model_json_schema(),
     )
 
     started = time.perf_counter()
@@ -152,7 +158,19 @@ def run_task(
     last_error: AIOutputError | None = None
 
     for _attempt in range(2):  # one retry on invalid output
-        response = provider.generate(request)
+        try:
+            response = provider.generate(request)
+        except ProviderError:
+            # Not reachable, model missing, timeout... Nothing to retry, and
+            # nothing to cache. Record it and show the message to the user.
+            usage_log.record(UsageEvent(
+                task=task, prompt_version=version, provider=provider.name,
+                latency_ms=(time.perf_counter() - started) * 1000,
+                input_tokens=input_tokens, output_tokens=output_tokens,
+                cached=False, success=False,
+            ))
+            raise
+
         input_tokens += response.input_tokens
         output_tokens += response.output_tokens
 
