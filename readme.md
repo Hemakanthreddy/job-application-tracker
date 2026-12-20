@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 155 automated tests, and dependency checks.
+- CI with linting, 170 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -41,7 +41,7 @@ The AI features give **suggestions only**. Nothing is saved or changed until you
 | Email analysis | `POST /ai/parse-email` | Suggests a status (Interview, Assessment, Offer, Rejected) with confidence, the phrases behind it, and any dates mentioned. |
 | Resume match | `POST /ai/match-resume` | Compares resume text with a job description: match percentage, matched and missing skills, suggestions. The resume is not stored. |
 | Message drafts | `POST /ai/draft` | Writes an editable cover letter, follow-up, or recruiter message in a formal, friendly or concise tone. |
-| Usage | `GET /ai/usage` | Call counts, cache hits, failures, average latency and token estimates. Input text is never logged. |
+| Usage | `GET /ai/usage` | Call counts, cache and failure rates, live-call latency (average, p95, max), tokens, and breakdowns by task and engine. Input text is never logged. Page: `/monitoring`. |
 
 On the web page the assistant is a collapsed panel at the bottom (open it from the **AI Assistant** link in the sidebar), so the main dashboard stays as it was. It has a panel for each feature: job posting auto-fill, email status suggestions, resume match, and message drafts. Drafts open in an editable box with a copy button, and can fall back to the company and role in the form below.
 
@@ -59,6 +59,14 @@ A round chat button sits in the bottom-right corner of the page (it floats above
 The chat is **read-only**: it never adds, edits or deletes anything. Only company, role, status and dates are given to the AI engine (never notes or links), and at most your 40 newest applications are listed (counts always cover all of them). Replies are shown as plain text, never as HTML. The window header says which engine answers: the built-in rule-based engine (works with no setup, handles the questions above) or, with `AI_PROVIDER=ollama`, the real model, which understands more free-form questions. If Ollama is off, the chat shows the same clear error as the other AI features.
 
 API: `POST /ai/chat` with `{"message": "...", "history": [...]}` (up to 6 earlier turns). It is covered by tests and by 16 cases in the AI evaluation (`evals/datasets/chat.json`). The rule-based engine knows a fixed set of questions; two of those cases (open-ended questions such as "What should I do next?") are known misses that a real model should handle.
+
+### AI monitoring page (LLMOps)
+
+Open `http://localhost:8000/monitoring` (or the link at the bottom of the AI Assistant panel) to see how the AI features are being used: total calls, cache hit rate, failure rate, average and slowest-5% (p95) latency, tokens used, a breakdown by task and by AI engine, and the most recent calls. It refreshes every 5 seconds. The same numbers are available as JSON at `GET /ai/usage`.
+
+Latency figures cover only *live* calls (answered by the AI engine, not from the cache and not failed), because cached answers take about 0 ms and would make a slow model look fast. Tokens are the model's own counts when it reports them (Ollama does), otherwise a rough estimate.
+
+Limits: the numbers live in memory, cover the last 500 calls and reset when the server restarts. The text you send is never recorded.
 
 ### Use a real language model (Ollama, free, on your own PC)
 
@@ -164,6 +172,7 @@ job-application-tracker/
 │   ├── test_evals.py
 │   ├── test_ollama.py
 │   ├── test_chat.py
+│   ├── test_monitoring.py
 │   └── test_frontend.py
 │
 ├── .env.example

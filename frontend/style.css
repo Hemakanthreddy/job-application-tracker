@@ -1282,3 +1282,14 @@ footer {
         bottom: 16px;
     }
 }
+
+
+.ai-monitoring-link {
+    margin: 18px 0 0;
+    font-size: 14px;
+}
+
+.ai-monitoring-link a {
+    color: var(--primary-dark);
+    font-weight: 600;
+}

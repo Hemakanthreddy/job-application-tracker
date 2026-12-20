@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Monitoring | CareerTrack</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/monitoring.css">
+</head>
+<body class="monitoring-body">
+    <main class="monitoring">
+        <header class="monitoring-header">
+            <div>
+                <p class="eyebrow">AI OPERATIONS</p>
+                <h1>AI Monitoring</h1>
+                <p class="muted">
+                    How the AI features are being used: calls, speed, cost in
+                    tokens and failures.
+                </p>
+            </div>
+            <div class="monitoring-actions">
+                <a class="secondary-button" href="/">&larr; Dashboard</a>
+                <label class="monitoring-auto">
+                    <input id="auto-refresh" type="checkbox" checked>
+                    Auto-refresh (5 s)
+                </label>
+                <button type="button" id="refresh-button" class="secondary-button">
+                    Refresh
+                </button>
+            </div>
+        </header>
+
+        <p id="engine-line" class="monitoring-engine" role="status">Checking engine...</p>
+        <p id="load-error" class="monitoring-error" role="alert" hidden></p>
+
+        <section class="monitoring-cards" aria-label="Summary">
+            <article class="monitoring-card">
+                <span>Total calls</span>
+                <strong id="stat-total">0</strong>
+                <small id="stat-live">0 reached the AI engine</small>
+            </article>
+            <article class="monitoring-card">
+                <span>Cache hit rate</span>
+                <strong id="stat-cache">0%</strong>
+                <small>answered without calling the engine</small>
+            </article>
+            <article class="monitoring-card">
+                <span>Failure rate</span>
+                <strong id="stat-failures">0%</strong>
+                <small id="stat-failures-note">0 failed calls</small>
+            </article>
+            <article class="monitoring-card">
+                <span>Average latency</span>
+                <strong id="stat-avg">0 ms</strong>
+                <small>live calls only</small>
+            </article>
+            <article class="monitoring-card">
+                <span>Slowest 5% (p95)</span>
+                <strong id="stat-p95">0 ms</strong>
+                <small id="stat-max">slowest: 0 ms</small>
+            </article>
+            <article class="monitoring-card">
+                <span>Tokens used</span>
+                <strong id="stat-tokens">0</strong>
+                <small id="stat-tokens-split">0 in / 0 out</small>
+            </article>
+        </section>
+
+        <section class="monitoring-panel">
+            <h2>By task</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Task</th><th>Calls</th><th>Cache hits</th>
+                            <th>Failures</th><th>Avg latency</th>
+                            <th>Tokens in</th><th>Tokens out</th>
+                        </tr>
+                    </thead>
+                    <tbody id="task-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="monitoring-panel">
+            <h2>By AI engine</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Engine</th><th>Calls</th><th>Cache hits</th>
+                            <th>Failures</th><th>Avg latency</th>
+                            <th>Tokens in</th><th>Tokens out</th>
+                        </tr>
+                    </thead>
+                    <tbody id="provider-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="monitoring-panel">
+            <h2>Recent calls</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time (UTC)</th><th>Task</th><th>Engine</th>
+                            <th>Prompt</th><th>Result</th><th>Latency</th>
+                            <th>Tokens</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-rows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <p id="monitoring-note" class="monitoring-note"></p>
+    </main>
+
+    <script src="/static/monitoring.js"></script>
+</body>
+</html>

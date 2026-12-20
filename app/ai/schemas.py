@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -107,7 +108,12 @@ class AIStatus(BaseModel):
 
 # ---------- usage ----------
 
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
 class UsageEvent(BaseModel):
+    at: str = Field(default_factory=_now)
     task: str
     prompt_version: str
     provider: str
@@ -116,6 +122,18 @@ class UsageEvent(BaseModel):
     output_tokens: int
     cached: bool
     success: bool
+
+
+class UsageGroup(BaseModel):
+    """Usage for one task or one provider."""
+
+    name: str
+    calls: int
+    cache_hits: int
+    failures: int
+    avg_live_latency_ms: float
+    input_tokens: int
+    output_tokens: int
 
 
 class UsageSummary(BaseModel):
@@ -127,6 +145,19 @@ class UsageSummary(BaseModel):
     output_tokens: int
     calls_by_task: dict[str, int]
     recent: list[UsageEvent]
+    # "Live" calls actually reached the AI engine: not served from the
+    # cache and not failed. Cached answers take ~0 ms, so mixing them in
+    # would hide how slow the engine really is.
+    live_calls: int = 0
+    cache_hit_rate: float = 0.0  # percent of all calls
+    failure_rate: float = 0.0  # percent of all calls
+    avg_live_latency_ms: float = 0.0
+    p95_live_latency_ms: float = 0.0
+    max_live_latency_ms: float = 0.0
+    history_limit: int = 0
+    since: str = ""
+    by_task: list[UsageGroup] = Field(default_factory=list)
+    by_provider: list[UsageGroup] = Field(default_factory=list)
 
 
 # ---------- chat ----------

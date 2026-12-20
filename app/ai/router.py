@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.ai import schemas
@@ -106,9 +106,10 @@ def ai_status(check: bool = False):
 
 
 @router.get("/usage", response_model=schemas.UsageSummary)
-def usage():
+def usage(recent: int = Query(default=20, ge=0, le=100)):
     """Call counts, cache hits, failures, latency and token estimates.
 
-    Input text is never recorded here.
+    Latency figures cover "live" calls only (answered by the AI engine, not
+    from the cache). Input text is never recorded here.
     """
-    return usage_log.summary()
+    return usage_log.summary(recent=recent)
