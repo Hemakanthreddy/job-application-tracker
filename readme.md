@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 116 automated tests, and dependency checks.
+- CI with linting, 155 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -48,6 +48,17 @@ On the web page the assistant is a collapsed panel at the bottom (open it from t
 ### Important: what powers it today
 
 The built-in provider is called `mock`. It is a **rule-based engine** (keyword and pattern matching), not a language model. It is free, needs no API key, and gives the same answer every time, which makes the whole pipeline testable. It is less capable than a real model: it only knows a fixed list of skills, and the resume match is a keyword estimate that does not judge the quality of your experience.
+
+### Chat assistant (floating chat box)
+
+A round chat button sits in the bottom-right corner of the page (it floats above the page, so the dashboard layout is unchanged). Click it to ask questions in plain English:
+
+- About your own applications: "How many interviews do I have?", "Which ones need a follow-up?", "What is the status of Acme?", "Show my latest application", "What is my response rate?"
+- About the tracker: "How do I add an application?", "How do I filter by status?", "How does resume match work?"
+
+The chat is **read-only**: it never adds, edits or deletes anything. Only company, role, status and dates are given to the AI engine (never notes or links), and at most your 40 newest applications are listed (counts always cover all of them). Replies are shown as plain text, never as HTML. The window header says which engine answers: the built-in rule-based engine (works with no setup, handles the questions above) or, with `AI_PROVIDER=ollama`, the real model, which understands more free-form questions. If Ollama is off, the chat shows the same clear error as the other AI features.
+
+API: `POST /ai/chat` with `{"message": "...", "history": [...]}` (up to 6 earlier turns). It is covered by tests and by 16 cases in the AI evaluation (`evals/datasets/chat.json`). The rule-based engine knows a fixed set of questions; two of those cases (open-ended questions such as "What should I do next?") are known misses that a real model should handle.
 
 ### Use a real language model (Ollama, free, on your own PC)
 
@@ -126,6 +137,7 @@ job-application-tracker/
 │   │   ├── prompts/            # versioned prompt files
 │   │   ├── heuristics.py       # rule-based logic for the mock provider
 │   │   ├── prompts.py          # prompt loading and versions
+│   │   ├── chat.py             # chat context and rule-based chat replies
 │   │   ├── providers.py        # provider interface, mock + Ollama providers, registry
 │   │   ├── router.py           # /ai endpoints
 │   │   ├── schemas.py          # AI request and response models
@@ -151,6 +163,7 @@ job-application-tracker/
 │   ├── test_ai.py
 │   ├── test_evals.py
 │   ├── test_ollama.py
+│   ├── test_chat.py
 │   └── test_frontend.py
 │
 ├── .env.example

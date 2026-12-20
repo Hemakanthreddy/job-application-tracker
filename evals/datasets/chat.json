@@ -1,0 +1,18 @@
+[
+  {"id": "total", "message": "How many applications do I have in total?", "contains": ["7"]},
+  {"id": "interviews", "message": "How many interviews do I have?", "contains": ["2", "Acme Robotics", "Wayne Tech"], "excludes": ["Globex"]},
+  {"id": "offers", "message": "Do I have any offers?", "contains": ["Umbrella Labs"]},
+  {"id": "rejected", "message": "Which applications got rejected?", "contains": ["Initech"], "excludes": ["Umbrella Labs"]},
+  {"id": "assessment", "message": "Any online tests pending?", "contains": ["Soylent"]},
+  {"id": "company-lookup", "message": "What is the status of Globex?", "contains": ["Globex", "Applied"]},
+  {"id": "follow-up", "message": "Which ones need a follow up?", "contains": ["Globex"], "excludes": ["Hooli"]},
+  {"id": "latest", "message": "Show my latest application", "contains": ["Hooli"]},
+  {"id": "oldest", "message": "Which is my oldest application?", "contains": ["Globex"]},
+  {"id": "response-rate", "message": "What is my response rate?", "contains": ["71%"]},
+  {"id": "help-add", "message": "How do I add an application?", "contains": ["form"]},
+  {"id": "help-filter", "message": "How can I filter by status?", "contains": ["filter"]},
+  {"id": "greeting", "message": "Hello", "contains": ["assistant"]},
+  {"id": "not-in-data", "message": "What is the status of Stark Industries?", "excludes": ["Interview", "Offer"]},
+  {"id": "hard-in-progress", "message": "Which applications are still in progress?", "contains": ["Acme Robotics", "Soylent", "Wayne Tech"]},
+  {"id": "hard-next-step", "message": "What should I do next?", "contains": ["Globex"]}
+]

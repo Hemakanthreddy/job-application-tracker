@@ -746,12 +746,160 @@ async function showAiEngine() {
         const status = await apiRequest("/ai/status");
         const note = document.getElementById("ai-engine-note");
 
-        note.textContent = status.engine === "language model" && status.model
+        const usesModel = status.engine === "language model" && status.model;
+
+        note.textContent = usesModel
             ? `the language model ${status.model}`
             : "a built-in rule-based engine";
+        document.getElementById("chat-engine").textContent = usesModel
+            ? `Language model: ${status.model}`
+            : "Rule-based engine";
     } catch (error) {
         /* Keep the default wording if the status cannot be read. */
     }
 }
 
 showAiEngine();
+
+
+/* ---------- Chat assistant (floating button) ---------- */
+
+const chatLauncher = document.getElementById("chat-launcher");
+const chatWindow = document.getElementById("chat-window");
+const chatClose = document.getElementById("chat-close");
+const chatMessages = document.getElementById("chat-messages");
+const chatSuggestions = document.getElementById("chat-suggestions");
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatSend = document.getElementById("chat-send");
+
+const CHAT_HISTORY_TURNS = 6;
+const CHAT_WELCOME = "Hi! I'm the CareerTrack assistant. Ask me about your "
+    + "applications or how to use the tracker.";
+const CHAT_STARTERS = [
+    "How many applications do I have?",
+    "Which ones need a follow-up?",
+    "How do I add an application?"
+];
+
+let chatHistory = [];
+let chatBusy = false;
+let chatStarted = false;
+
+function addChatBubble(kind, text) {
+    const bubble = document.createElement("div");
+
+    bubble.className = `chat-bubble ${kind}`;
+    bubble.textContent = text;
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    return bubble;
+}
+
+function showChatSuggestions(items) {
+    chatSuggestions.replaceChildren();
+
+    items.slice(0, 4).forEach(text => {
+        const chip = document.createElement("button");
+
+        chip.type = "button";
+        chip.className = "chat-chip";
+        chip.textContent = text;
+        chip.addEventListener("click", () => sendChatMessage(text));
+        chatSuggestions.appendChild(chip);
+    });
+
+    // The chips take space from the message list, so keep the newest
+    // message in view.
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function setChatBusy(busy) {
+    chatBusy = busy;
+    chatInput.disabled = busy;
+    chatSend.disabled = busy;
+}
+
+async function sendChatMessage(text) {
+    const message = text.trim();
+
+    if (!message || chatBusy) {
+        return;
+    }
+
+    addChatBubble("user", message);
+    showChatSuggestions([]);
+    chatInput.value = "";
+    setChatBusy(true);
+
+    const waiting = addChatBubble("assistant pending", "Thinking...");
+
+    try {
+        const data = await apiRequest("/ai/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                message,
+                history: chatHistory.slice(-CHAT_HISTORY_TURNS)
+            })
+        });
+        const reply = data.result.reply;
+
+        waiting.remove();
+        addChatBubble("assistant", reply);
+        showChatSuggestions(data.result.suggestions || []);
+        chatHistory.push(
+            { role: "user", content: message.slice(0, 1000) },
+            { role: "assistant", content: reply.slice(0, 1000) }
+        );
+    } catch (error) {
+        waiting.remove();
+        addChatBubble("error", error.message);
+    } finally {
+        setChatBusy(false);
+        chatInput.focus();
+    }
+}
+
+function openChat() {
+    chatWindow.hidden = false;
+    chatLauncher.setAttribute("aria-expanded", "true");
+    chatLauncher.setAttribute("aria-label", "Close the chat assistant");
+
+    if (!chatStarted) {
+        chatStarted = true;
+        addChatBubble("assistant", CHAT_WELCOME);
+        showChatSuggestions(CHAT_STARTERS);
+    }
+
+    chatInput.focus();
+}
+
+function closeChat() {
+    chatWindow.hidden = true;
+    chatLauncher.setAttribute("aria-expanded", "false");
+    chatLauncher.setAttribute("aria-label", "Open the chat assistant");
+    chatLauncher.focus();
+}
+
+chatLauncher.addEventListener("click", () => {
+    if (chatWindow.hidden) {
+        openChat();
+    } else {
+        closeChat();
+    }
+});
+
+chatClose.addEventListener("click", closeChat);
+
+chatForm.addEventListener("submit", event => {
+    event.preventDefault();
+    sendChatMessage(chatInput.value);
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !chatWindow.hidden) {
+        closeChat();
+    }
+});

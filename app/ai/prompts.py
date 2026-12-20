@@ -16,6 +16,7 @@ PROMPT_VERSIONS: dict[str, str] = {
     "parse_email": "v1",
     "match_resume": "v1",
     "draft": "v1",
+    "chat": "v1",
 }
 
 

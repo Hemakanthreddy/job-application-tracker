@@ -70,3 +70,26 @@ def test_dashboard_keeps_original_order_with_ai_panel_last_and_collapsed():
 
 def test_sidebar_links_to_the_ai_assistant():
     assert 'href="#ai-assistant"' in _html()
+
+
+def test_chat_widget_is_floating_and_closed_by_default():
+    html = _html()
+    css = (FRONTEND / "style.css").read_text(encoding="utf-8")
+
+    for element_id in ("chat-launcher", "chat-window", "chat-form", "chat-input"):
+        assert f'id="{element_id}"' in html
+
+    # Closed until the button is clicked, and outside the page layout.
+    assert re.search(r'<section id="chat-window"[^>]*\shidden', html)
+    assert re.search(r"\.chat-launcher\s*\{[^}]*position:\s*fixed", css)
+    assert re.search(r"\.chat-window\s*\{[^}]*position:\s*fixed", css)
+    assert ".chat-window[hidden]" in css
+
+
+def test_chat_script_calls_the_chat_endpoint_and_uses_text_not_html():
+    script = _js()
+
+    assert '"/ai/chat"' in script
+    # Replies are written with textContent, never as HTML.
+    chat_part = script[script.index("Chat assistant (floating button)"):]
+    assert "innerHTML" not in chat_part

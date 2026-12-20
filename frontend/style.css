@@ -1066,3 +1066,219 @@ footer {
 #application-form {
     margin-bottom: 16px;
 }
+
+
+/* ---------- Chat assistant (floating, does not affect the page layout) ---------- */
+
+.chat-launcher {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 10px 28px rgba(102, 88, 232, 0.4);
+    cursor: pointer;
+    z-index: 30;
+    transition: background 0.15s, transform 0.15s;
+}
+
+.chat-launcher:hover {
+    background: var(--primary-dark);
+    transform: translateY(-2px);
+}
+
+.chat-launcher:focus-visible,
+.chat-close:focus-visible,
+.chat-send:focus-visible,
+.chat-chip:focus-visible {
+    outline: 3px solid rgba(102, 88, 232, 0.45);
+    outline-offset: 2px;
+}
+
+.chat-window {
+    position: fixed;
+    right: 24px;
+    bottom: 92px;
+    width: 360px;
+    max-height: min(560px, calc(100vh - 116px));
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px rgba(32, 33, 58, 0.22);
+    overflow: hidden;
+    z-index: 30;
+}
+
+.chat-window[hidden] {
+    display: none;
+}
+
+.chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--sidebar);
+    color: white;
+}
+
+.chat-header strong {
+    display: block;
+    font-size: 15px;
+}
+
+.chat-engine {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.chat-close {
+    border: 0;
+    background: transparent;
+    color: white;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.chat-messages {
+    flex: 1;
+    min-height: 160px;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--background);
+}
+
+.chat-bubble {
+    max-width: 86%;
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-bubble.assistant {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+}
+
+.chat-bubble.user {
+    align-self: flex-end;
+    background: var(--primary);
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.error {
+    align-self: flex-start;
+    background: #fff1f1;
+    border: 1px solid #f3c4c4;
+    color: #9b2c2c;
+}
+
+.chat-bubble.pending {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 14px 10px;
+    background: var(--background);
+}
+
+.chat-suggestions:empty {
+    display: none;
+}
+
+.chat-chip {
+    border: 1px solid var(--primary);
+    background: var(--surface);
+    color: var(--primary-dark);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.chat-chip:hover {
+    background: var(--primary);
+    color: white;
+}
+
+.chat-form {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.chat-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.chat-send {
+    border: 0;
+    border-radius: 10px;
+    padding: 0 16px;
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.chat-send:disabled,
+.chat-form input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.chat-footnote {
+    margin: 0;
+    padding: 0 14px 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--surface);
+}
+
+@media (max-width: 480px) {
+    .chat-window {
+        left: 12px;
+        right: 12px;
+        bottom: 84px;
+        width: auto;
+    }
+
+    .chat-launcher {
+        right: 16px;
+        bottom: 16px;
+    }
+}
