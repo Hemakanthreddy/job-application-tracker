@@ -67,6 +67,12 @@ def home():
     return FileResponse(FRONTEND_DIR / "index.html")
 
 
+@app.get("/monitoring")
+def monitoring_page():
+    """Page that shows how the AI features are being used."""
+    return FileResponse(FRONTEND_DIR / "monitoring.html")
+
+
 @app.get("/health", tags=["system"])
 def health_check(db: Session = Depends(get_db)):
     """Report whether the API is running and the database is reachable."""

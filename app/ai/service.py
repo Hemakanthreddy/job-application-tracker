@@ -9,9 +9,11 @@ log, so personal data such as resumes is not stored.
 import hashlib
 import json
 import logging
+import math
 import threading
 import time
 from collections import OrderedDict, deque
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ValidationError
 
@@ -22,7 +24,7 @@ from app.ai.providers import (
     ProviderError,
     get_provider,
 )
-from app.ai.schemas import AIMeta, UsageEvent, UsageSummary
+from app.ai.schemas import AIMeta, UsageEvent, UsageGroup, UsageSummary
 
 logger = logging.getLogger("app.ai")
 
@@ -34,10 +36,42 @@ class AIOutputError(RuntimeError):
     """The model did not return output that matches the expected schema."""
 
 
+def _percentile(values: list[float], percent: float) -> float:
+    """Nearest-rank percentile; 0.0 for an empty list."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    rank = max(1, math.ceil(percent / 100 * len(ordered)))
+    return ordered[rank - 1]
+
+
+def _rate(part: int, whole: int) -> float:
+    return round(part * 100 / whole, 1) if whole else 0.0
+
+
+def _is_live(event: UsageEvent) -> bool:
+    return event.success and not event.cached
+
+
+def _group(name: str, events: list[UsageEvent]) -> UsageGroup:
+    live = [e.latency_ms for e in events if _is_live(e)]
+    return UsageGroup(
+        name=name,
+        calls=len(events),
+        cache_hits=sum(e.cached for e in events),
+        failures=sum(not e.success for e in events),
+        avg_live_latency_ms=round(sum(live) / len(live), 1) if live else 0.0,
+        input_tokens=sum(e.input_tokens for e in events),
+        output_tokens=sum(e.output_tokens for e in events),
+    )
+
+
 class UsageLog:
     def __init__(self, size: int = USAGE_HISTORY):
+        self._size = size
         self._events: deque[UsageEvent] = deque(maxlen=size)
         self._lock = threading.Lock()
+        self._since = datetime.now(UTC).isoformat(timespec="seconds")
 
     def record(self, event: UsageEvent) -> None:
         with self._lock:
@@ -54,28 +88,50 @@ class UsageLog:
     def clear(self) -> None:
         with self._lock:
             self._events.clear()
+            self._since = datetime.now(UTC).isoformat(timespec="seconds")
 
     def summary(self, recent: int = 20) -> UsageSummary:
         with self._lock:
             events = list(self._events)
-
-        by_task: dict[str, int] = {}
-        for event in events:
-            by_task[event.task] = by_task.get(event.task, 0) + 1
+            since = self._since
 
         calls = len(events)
+        live = [e.latency_ms for e in events if _is_live(e)]
+        failures = sum(not e.success for e in events)
+        cache_hits = sum(e.cached for e in events)
+
+        by_task: dict[str, list[UsageEvent]] = {}
+        by_provider: dict[str, list[UsageEvent]] = {}
+        for event in events:
+            by_task.setdefault(event.task, []).append(event)
+            by_provider.setdefault(event.provider, []).append(event)
+
         return UsageSummary(
             total_calls=calls,
-            cache_hits=sum(e.cached for e in events),
-            failures=sum(not e.success for e in events),
+            cache_hits=cache_hits,
+            failures=failures,
             avg_latency_ms=(
                 round(sum(e.latency_ms for e in events) / calls, 2)
                 if calls else 0.0
             ),
             input_tokens=sum(e.input_tokens for e in events),
             output_tokens=sum(e.output_tokens for e in events),
-            calls_by_task=by_task,
-            recent=events[-recent:][::-1],
+            calls_by_task={name: len(items) for name, items in by_task.items()},
+            recent=events[-recent:][::-1] if recent else [],
+            live_calls=len(live),
+            cache_hit_rate=_rate(cache_hits, calls),
+            failure_rate=_rate(failures, calls),
+            avg_live_latency_ms=(
+                round(sum(live) / len(live), 1) if live else 0.0
+            ),
+            p95_live_latency_ms=round(_percentile(live, 95), 1),
+            max_live_latency_ms=round(max(live), 1) if live else 0.0,
+            history_limit=self._size,
+            since=since,
+            by_task=[_group(n, items) for n, items in sorted(by_task.items())],
+            by_provider=[
+                _group(n, items) for n, items in sorted(by_provider.items())
+            ],
         )
 
 
