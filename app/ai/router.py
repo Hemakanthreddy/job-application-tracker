@@ -1,8 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 from app.ai import schemas
+from app.ai.chat import build_context
 from app.ai.providers import ProviderError, get_provider
 from app.ai.service import AIOutputError, run_task, usage_log
+from app.database import get_db
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -54,6 +57,22 @@ def match_resume(body: schemas.ResumeMatchInput):
 def draft_message(body: schemas.DraftInput):
     """Generate an editable cover letter, follow-up or recruiter message."""
     result, meta = _run("draft", body.model_dump(), schemas.Draft)
+    return {"result": result, "meta": meta}
+
+
+@router.post("/chat", response_model=schemas.ChatResponse)
+def chat(body: schemas.ChatInput, db: Session = Depends(get_db)):
+    """Chat box: answers questions about the app and your saved applications.
+
+    Read-only. Only company, role, status and dates are given to the AI
+    engine (never notes or links).
+    """
+    payload = {
+        "message": body.message.strip(),
+        "history": [turn.model_dump() for turn in body.history],
+        "context": build_context(db),
+    }
+    result, meta = _run("chat", payload, schemas.ChatReply)
     return {"result": result, "meta": meta}
 
 

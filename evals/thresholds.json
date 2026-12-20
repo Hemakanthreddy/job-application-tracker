@@ -1,21 +1,24 @@
 {
   "extract_job": {
-    "company_accuracy": 0.90,
-    "role_accuracy": 0.90,
-    "location_accuracy": 0.90,
+    "company_accuracy": 0.9,
+    "role_accuracy": 0.9,
+    "location_accuracy": 0.9,
     "experience_level_accuracy": 0.95,
     "job_url_accuracy": 0.95,
     "skills_f1": 0.93,
-    "case_pass_rate": 0.80
+    "case_pass_rate": 0.8
   },
   "parse_email": {
     "status_accuracy": 0.85,
     "dates_accuracy": 0.95,
-    "case_pass_rate": 0.80
+    "case_pass_rate": 0.8
   },
   "match_resume": {
     "percent_accuracy": 0.95,
     "missing_skills_f1": 0.95,
     "case_pass_rate": 0.95
+  },
+  "chat": {
+    "reply_accuracy": 0.85
   }
 }

@@ -20,9 +20,11 @@ in the current rules or prompts; they do not measure real-world accuracy.
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from app.ai import schemas
+from app.ai.chat import make_context
 from app.ai.prompts import load_prompt
 from app.ai.providers import ProviderError, get_provider
 from app.ai.service import AIOutputError, response_cache, run_task, usage_log
@@ -86,6 +88,18 @@ def _mean(values: list[float]) -> float:
 
 
 # ---------- one function per task ----------
+
+# Fixed applications and date the chat questions are asked against.
+CHAT_TODAY = date(2026, 12, 20)
+CHAT_APPLICATIONS = [
+    ("Acme Robotics", "Backend Intern", "Interview", "2026-12-10"),
+    ("Globex", "Python Developer", "Applied", "2026-11-20"),
+    ("Initech", "QA Engineer", "Rejected", "2026-11-25"),
+    ("Umbrella Labs", "Embedded Engineer", "Offer", "2026-12-15"),
+    ("Hooli", "DevOps Intern", "Applied", "2026-12-18"),
+    ("Soylent", "Data Analyst", "Assessment", "2026-12-12"),
+    ("Wayne Tech", "Firmware Intern", "Interview", "2026-12-05"),
+]
 
 def eval_extract_job(cases: list[dict]) -> tuple[dict, list[dict]]:
     fields = ["company", "role", "location", "experience_level", "job_url"]
@@ -235,10 +249,55 @@ def eval_match_resume(cases: list[dict]) -> tuple[dict, list[dict]]:
     }, details
 
 
+def eval_chat(cases: list[dict]) -> tuple[dict, list[dict]]:
+    rows = [
+        {
+            "id": index, "company": company, "role": role, "status": status,
+            "applied_on": date.fromisoformat(applied),
+        }
+        for index, (company, role, status, applied)
+        in enumerate(CHAT_APPLICATIONS, start=1)
+    ]
+    context = make_context(rows, CHAT_TODAY)
+    passed_flags = []
+    details = []
+
+    for case in cases:
+        result, meta = _ask(
+            "chat",
+            {"message": case["message"], "history": [], "context": context},
+            schemas.ChatReply,
+        )
+
+        if result is None:
+            passed_flags.append(0.0)
+            details.append(_unusable_case(case["id"], "chat"))
+            continue
+
+        reply = result.reply.lower()
+        problems = [
+            f"reply should mention '{word}'"
+            for word in case.get("contains", [])
+            if word.lower() not in reply
+        ] + [
+            f"reply should not mention '{word}'"
+            for word in case.get("excludes", [])
+            if word.lower() in reply
+        ]
+        passed_flags.append(0.0 if problems else 1.0)
+        details.append({
+            "id": case["id"], "passed": not problems, "problems": problems,
+            "prompt_version": meta.prompt_version,
+        })
+
+    return {"reply_accuracy": _mean(passed_flags)}, details
+
+
 TASKS = {
     "extract_job": eval_extract_job,
     "parse_email": eval_parse_email,
     "match_resume": eval_match_resume,
+    "chat": eval_chat,
 }
 
 

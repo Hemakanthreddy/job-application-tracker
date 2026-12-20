@@ -26,7 +26,7 @@ from urllib.parse import urlparse
 import httpx
 from dotenv import load_dotenv
 
-from app.ai import heuristics
+from app.ai import chat, heuristics
 
 # Lets AI_PROVIDER and OLLAMA_* in .env apply to the app and to the
 # evaluation script. It never overrides variables already set in the
@@ -111,6 +111,8 @@ class MockProvider:
             )
         elif request.task == "draft":
             result = heuristics.draft_message(payload)
+        elif request.task == "chat":
+            result = chat.chat_reply(payload)
         else:
             raise ValueError(f"Unknown task: {request.task}")
 

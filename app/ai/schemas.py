@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas import ApplicationStatus
 
@@ -127,3 +127,31 @@ class UsageSummary(BaseModel):
     output_tokens: int
     calls_by_task: dict[str, int]
     recent: list[UsageEvent]
+
+
+# ---------- chat ----------
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=1000)
+
+
+class ChatInput(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def message_cannot_be_blank(self):
+        if not self.message.strip():
+            raise ValueError("message cannot be blank")
+        return self
+
+
+class ChatReply(BaseModel):
+    reply: str = Field(min_length=1, max_length=2000)
+    suggestions: list[str] = Field(default_factory=list, max_length=4)
+
+
+class ChatResponse(BaseModel):
+    result: ChatReply
+    meta: AIMeta

@@ -22,6 +22,10 @@ def test_dataset_has_unique_ids_and_required_keys(task):
     assert len(cases) >= 5
     assert len(ids) == len(set(ids))
     for case in cases:
+        if task == "chat":
+            assert "message" in case
+            assert case.get("contains") or case.get("excludes")
+            continue
         assert "expected" in case
         if task == "match_resume":
             assert {"resume_text", "job_text"} <= set(case)
