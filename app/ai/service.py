@@ -85,6 +85,11 @@ class UsageLog:
             event.output_tokens,
         )
 
+    def events(self) -> list[UsageEvent]:
+        """A copy of the recorded events, oldest first."""
+        with self._lock:
+            return list(self._events)
+
     def clear(self) -> None:
         with self._lock:
             self._events.clear()
