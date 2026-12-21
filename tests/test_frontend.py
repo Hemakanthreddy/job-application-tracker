@@ -93,3 +93,27 @@ def test_chat_script_calls_the_chat_endpoint_and_uses_text_not_html():
     # Replies are written with textContent, never as HTML.
     chat_part = script[script.index("Chat assistant (floating button)"):]
     assert "innerHTML" not in chat_part
+
+
+def test_chat_replies_use_slow_transitions_and_respect_reduced_motion():
+    css = (FRONTEND / "style.css").read_text(encoding="utf-8")
+    script = _js()
+
+    # Typing dots, then a word-by-word reveal.
+    assert ".chat-bubble.typing" in css
+    assert "@keyframes chat-rise" in css
+    assert "CHAT_MIN_THINK_MS" in script
+    assert "revealReply" in script
+
+    # People who ask for less motion get instant replies and no animation.
+    assert "prefers-reduced-motion: reduce" in css
+    assert "(prefers-reduced-motion: reduce)" in script
+    reduced = css[css.index("@media (prefers-reduced-motion: reduce)"):]
+    assert "animation: none" in reduced
+
+
+def test_screen_readers_wait_for_the_finished_reply():
+    script = _js()
+
+    assert 'setAttribute("aria-busy", "true")' in script
+    assert 'removeAttribute("aria-busy")' in script

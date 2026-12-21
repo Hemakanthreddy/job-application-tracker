@@ -13,6 +13,9 @@ Usage:
     # Try a real model (set AI_PROVIDER=ollama in .env) without failing:
     python -m evals.run_eval --report-only
 
+    # Compare with an earlier report (for example the one from main):
+    python -m evals.run_eval --baseline main-report.json
+
 The datasets are small, hand-written and synthetic. They catch regressions
 in the current rules or prompts; they do not measure real-world accuracy.
 """
@@ -27,11 +30,19 @@ from app.ai import schemas
 from app.ai.chat import make_context
 from app.ai.prompts import load_prompt
 from app.ai.providers import ProviderError, get_provider
-from app.ai.service import AIOutputError, response_cache, run_task, usage_log
+from app.ai.service import (
+    AIOutputError,
+    _percentile,
+    response_cache,
+    run_task,
+    usage_log,
+)
 
 EVAL_DIR = Path(__file__).resolve().parent
 DATASET_DIR = EVAL_DIR / "datasets"
+BUDGET_FILE = Path(__file__).parent / "budgets.json"
 THRESHOLD_FILE = EVAL_DIR / "thresholds.json"
+BUDGET_FILE = EVAL_DIR / "budgets.json"
 
 PERCENT_TOLERANCE = 5  # match_percent counts as correct within +/- 5 points
 
@@ -303,11 +314,51 @@ TASKS = {
 
 # ---------- run, gate, report ----------
 
+def measure_performance(events: list) -> dict:
+    """Speed and token use of the calls made during an evaluation run.
+
+    Only live calls count (answered by the engine, not from the cache and not
+    failed), so cached answers cannot make a slow engine look fast.
+    """
+    live = [e for e in events if e.success and not e.cached]
+
+    def average(values: list[float]) -> float:
+        return round(sum(values) / len(values), 1) if values else 0.0
+
+    latencies = [e.latency_ms for e in live]
+    tasks = {}
+    for task in sorted({e.task for e in live}):
+        mine = [e for e in live if e.task == task]
+        tasks[task] = {
+            "calls": len(mine),
+            "avg_latency_ms": average([e.latency_ms for e in mine]),
+            "avg_input_tokens": average([e.input_tokens for e in mine]),
+            "avg_output_tokens": average([e.output_tokens for e in mine]),
+        }
+
+    return {
+        "live_calls": len(live),
+        "avg_latency_ms": average(latencies),
+        "p95_latency_ms": round(_percentile(latencies, 95), 1),
+        "max_latency_ms": round(max(latencies), 1) if latencies else 0.0,
+        "input_tokens": sum(e.input_tokens for e in live),
+        "output_tokens": sum(e.output_tokens for e in live),
+        "avg_input_tokens": average([e.input_tokens for e in live]),
+        "avg_output_tokens": average([e.output_tokens for e in live]),
+        "tasks": tasks,
+    }
+
+
 def run_all() -> dict:
     response_cache.clear()  # a cached answer would hide a regression
     usage_log.clear()
 
-    report: dict = {"provider": get_provider().name, "tasks": {}}
+    provider = get_provider()
+    report: dict = {
+        "provider": provider.name,
+        "engine": getattr(provider, "kind", "unknown"),
+        "tasks": {},
+    }
 
     for task, evaluate in TASKS.items():
         cases = load_cases(task)
@@ -322,7 +373,96 @@ def run_all() -> dict:
     summary = usage_log.summary(recent=0)
     report["provider_calls"] = summary.total_calls
     report["failures"] = summary.failures
+    report["performance"] = measure_performance(usage_log.events())
     return report
+
+
+# ---------- budgets (speed and token use) ----------
+
+def check_budgets(report: dict, budgets: dict) -> list[str]:
+    """Compare speed and token use with the limits for this kind of engine.
+
+    Budgets are chosen by engine kind ("rule-based" or "language model"),
+    because a local model is far slower than rules. An engine kind with no
+    budgets is not checked.
+    """
+    limits = budgets.get(report.get("engine", ""))
+    if not limits:
+        return []
+
+    performance = report["performance"]
+    problems = []
+
+    if performance["live_calls"] == 0:
+        return ["no live AI calls were measured, so budgets cannot be checked"]
+
+    names = {
+        "avg_latency_ms": "average latency (ms)",
+        "p95_latency_ms": "p95 latency (ms)",
+        "avg_input_tokens": "average input tokens per call",
+        "avg_output_tokens": "average output tokens per call",
+    }
+    for key, label in names.items():
+        maximum = limits.get(key)
+        if maximum is not None and performance[key] > maximum:
+            problems.append(
+                f"budget: {label} is {performance[key]:g}, over the "
+                f"limit of {maximum:g}"
+            )
+
+    for task, task_limits in limits.get("tasks", {}).items():
+        measured = performance["tasks"].get(task)
+        if measured is None:
+            problems.append(f"budget: no measured calls for task '{task}'")
+            continue
+        for key, maximum in task_limits.items():
+            if measured[key] > maximum:
+                problems.append(
+                    f"budget: {task} {key.replace('_', ' ')} is "
+                    f"{measured[key]:g}, over the limit of {maximum:g}"
+                )
+
+    return problems
+
+
+# ---------- comparison with an earlier run ----------
+
+REGRESSION_DROP = 0.02  # a score falling by 2 points or more is flagged
+
+
+def compare_reports(report: dict, baseline: dict) -> dict:
+    """Score and token changes against an earlier report (for example main).
+
+    This is information for the reviewer, not a pass/fail rule: adding harder
+    test cases can lower scores on purpose.
+    """
+    scores = []
+    for task, data in report["tasks"].items():
+        before = baseline.get("tasks", {}).get(task, {}).get("metrics", {})
+        for metric, value in data["metrics"].items():
+            if metric in before:
+                change = value - before[metric]
+                scores.append({
+                    "task": task, "metric": metric,
+                    "before": before[metric], "after": value,
+                    "change": round(change, 4),
+                    "regression": change <= -REGRESSION_DROP,
+                })
+
+    perf_before = baseline.get("performance", {})
+    perf_after = report["performance"]
+    performance = {
+        key: {"before": perf_before[key], "after": perf_after[key]}
+        for key in ("avg_latency_ms", "p95_latency_ms",
+                    "avg_input_tokens", "avg_output_tokens")
+        if key in perf_before
+    }
+
+    return {
+        "scores": scores,
+        "performance": performance,
+        "regressions": [s for s in scores if s["regression"]],
+    }
 
 
 def check_thresholds(report: dict, thresholds: dict) -> list[str]:
@@ -348,8 +488,48 @@ def check_thresholds(report: dict, thresholds: dict) -> list[str]:
     return failures
 
 
+def render_comparison(comparison: dict, baseline_name: str) -> list[str]:
+    changed = [s for s in comparison["scores"] if s["change"] != 0]
+    lines = ["", f"### Change compared with {baseline_name}", ""]
+
+    if not changed and not comparison["regressions"]:
+        lines.append("No score changed.")
+    else:
+        lines.extend(["| Metric | Before | Now | Change |", "|---|---|---|---|"])
+        for item in changed:
+            flag = " ⚠" if item["regression"] else ""
+            lines.append(
+                f"| {item['task']}.{item['metric']} "
+                f"| {item['before'] * 100:.0f}% | {item['after'] * 100:.0f}% "
+                f"| {item['change'] * 100:+.0f} points{flag} |"
+            )
+
+    if comparison["regressions"]:
+        lines.append("")
+        lines.append(
+            f"⚠ {len(comparison['regressions'])} score(s) fell by "
+            f"{REGRESSION_DROP * 100:.0f} points or more. This is a heads-up, "
+            "not a failure: check whether the test cases changed on purpose."
+        )
+
+    perf = comparison["performance"]
+    if perf:
+        lines.extend(["", "| Speed and cost | Before | Now |", "|---|---|---|"])
+        for key, value in perf.items():
+            lines.append(
+                f"| {key.replace('_', ' ')} | {value['before']:g} "
+                f"| {value['after']:g} |"
+            )
+
+    return lines
+
+
 def render_table(
-    report: dict, failures: list[str], enforced: bool = True
+    report: dict,
+    failures: list[str],
+    enforced: bool = True,
+    comparison: dict | None = None,
+    baseline_name: str = "the baseline",
 ) -> str:
     lines = [
         f"AI provider: `{report['provider']}`",
@@ -366,6 +546,15 @@ def render_table(
                 f"| {metric} | {value * 100:.0f}% |"
             )
 
+    performance = report["performance"]
+    lines.append("")
+    lines.append(
+        f"Speed and cost: {performance['live_calls']} live calls, "
+        f"average {performance['avg_latency_ms']:g} ms, "
+        f"p95 {performance['p95_latency_ms']:g} ms, "
+        f"{performance['avg_input_tokens']:g} input and "
+        f"{performance['avg_output_tokens']:g} output tokens per call."
+    )
     lines.append("")
     lines.append(
         "Prompt versions: " + ", ".join(
@@ -385,6 +574,9 @@ def render_table(
         )
     for failure in failures:
         lines.append(f"- {failure}")
+
+    if comparison is not None:
+        lines.extend(render_comparison(comparison, baseline_name))
 
     missed = [
         (task, d) for task, data in report["tasks"].items()
@@ -411,6 +603,15 @@ def main(argv: list[str] | None = None) -> int:
         help="JSON file with minimum scores"
     )
     parser.add_argument(
+        "--budgets", default=str(BUDGET_FILE),
+        help="JSON file with speed and token limits per engine kind"
+    )
+    parser.add_argument(
+        "--baseline",
+        help="an earlier report (--out file, for example from main) to "
+             "compare with; shown for information, never fails the run"
+    )
+    parser.add_argument(
         "--report-only", action="store_true",
         help="print the scores but do not fail when they are below the "
              "minimums (useful when trying a real model for the first time)"
@@ -424,8 +625,28 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     thresholds = json.loads(Path(args.thresholds).read_text("utf-8"))
-    failures = check_thresholds(report, thresholds)
-    table = render_table(report, failures, enforced=not args.report_only)
+    budgets = json.loads(Path(args.budgets).read_text("utf-8"))
+    failures = check_thresholds(report, thresholds) + check_budgets(
+        report, budgets
+    )
+
+    comparison = None
+    baseline_note = ""
+    if args.baseline:
+        baseline_path = Path(args.baseline)
+        try:
+            baseline = json.loads(baseline_path.read_text("utf-8"))
+            comparison = compare_reports(report, baseline)
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            baseline_note = (
+                f"\n_No usable baseline at `{baseline_path}`, so no "
+                "comparison is shown._"
+            )
+
+    table = render_table(
+        report, failures, enforced=not args.report_only,
+        comparison=comparison, baseline_name="main",
+    ) + baseline_note
 
     print(table)
 

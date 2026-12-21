@@ -10,3 +10,5 @@ data/
 # Local evaluation output
 eval-report.json
 eval-summary.md
+pr-comment.md
+baseline/

@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 195 automated tests, and dependency checks.
+- CI with linting, 226 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -51,7 +51,7 @@ The built-in provider is called `mock`. It is a **rule-based engine** (keyword a
 
 ### Chat assistant (floating chat box)
 
-A round chat button sits in the bottom-right corner of the page (it floats above the page, so the dashboard layout is unchanged). Click it to ask questions in plain English:
+A round chat button sits in the bottom-right corner of the page (it floats above the page, so the dashboard layout is unchanged). Click it to ask questions in plain English. Replies show typing dots for about a second and are then written out word by word (skipped automatically for people whose system is set to reduce motion):
 
 - About your own applications: "How many interviews do I have?", "Which ones need a follow-up?", "What is the status of Acme?", "Show my latest application", "What is my response rate?"
 - About the tracker: "How do I add an application?", "How do I filter by status?", "How does resume match work?"
@@ -67,6 +67,23 @@ Open `http://localhost:8000/monitoring` (or the link at the bottom of the AI Ass
 Latency figures cover only *live* calls (answered by the AI engine, not from the cache and not failed), because cached answers take about 0 ms and would make a slow model look fast. Tokens are the model's own counts when it reports them (Ollama does), otherwise a rough estimate.
 
 Limits: the numbers live in memory, cover the last 500 calls and reset when the server restarts. The text you send is never recorded.
+
+### Quality, speed and cost gate in CI (LLMOps)
+
+The **AI Evaluation** GitHub Action runs on every change to the AI code, evaluation data or workflow, and every Monday. It fails the build when:
+
+- a quality score falls below `evals/thresholds.json`, **or**
+- speed or token use goes over `evals/budgets.json` (average and p95 latency, average input and output tokens per call, and input tokens per call for each task). Budgets are set per engine kind, because a local model is far slower than rules. The limits for "language model" are starting guesses; adjust them after your first real run. A prompt that suddenly becomes much longer is caught here before it makes every call slower and more expensive.
+
+It also compares the scores with the latest successful run on `main` and shows the change, with a warning when a score falls by 2 points or more. That comparison is **information only** and never fails the build, because adding harder test cases can lower scores on purpose. On pull requests from this repository, the table is posted as a comment (updated on each push) and also shown on the run summary page; the full JSON report is kept as a build artifact for 30 days. There is no long-term chart: history is the comparison with `main` plus those artifacts.
+
+Run the same checks locally:
+
+```bash
+python -m evals.run_eval                          # scores + budgets
+python -m evals.run_eval --out report.json        # save a report
+python -m evals.run_eval --baseline report.json   # compare with an earlier report
+```
 
 ### Feedback on chat replies (LLMOps)
 
@@ -189,6 +206,7 @@ job-application-tracker/
 │   ├── test_chat.py
 │   ├── test_monitoring.py
 │   ├── test_feedback.py
+│   ├── test_eval_gate.py
 │   └── test_frontend.py
 │
 ├── .env.example

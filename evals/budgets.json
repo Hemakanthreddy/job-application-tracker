@@ -1,0 +1,20 @@
+{
+  "rule-based": {
+    "avg_latency_ms": 250,
+    "p95_latency_ms": 1000,
+    "avg_input_tokens": 600,
+    "avg_output_tokens": 90,
+    "tasks": {
+      "chat": {"avg_input_tokens": 1100},
+      "extract_job": {"avg_input_tokens": 250},
+      "match_resume": {"avg_input_tokens": 220},
+      "parse_email": {"avg_input_tokens": 260}
+    }
+  },
+  "language model": {
+    "avg_latency_ms": 30000,
+    "p95_latency_ms": 90000,
+    "avg_input_tokens": 1500,
+    "avg_output_tokens": 500
+  }
+}

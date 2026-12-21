@@ -782,6 +782,19 @@ const CHAT_STARTERS = [
     "How do I add an application?"
 ];
 
+/* Small, deliberate delays so replies feel like someone is answering:
+   dots first, then the words appear one by one. Skipped for people who
+   asked their system to reduce motion. */
+const CHAT_MIN_THINK_MS = 1000;
+const CHAT_WORD_DELAY_MS = 45;
+const CHAT_MAX_REVEAL_MS = 2500;
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function prefersReducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 let chatHistory = [];
 let chatBusy = false;
 let chatStarted = false;
@@ -795,6 +808,56 @@ function addChatBubble(kind, text) {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
     return bubble;
+}
+
+function addTypingBubble() {
+    const bubble = document.createElement("div");
+
+    bubble.className = "chat-bubble assistant typing";
+    bubble.setAttribute("role", "status");
+    bubble.setAttribute("aria-label", "The assistant is typing");
+
+    for (let index = 0; index < 3; index += 1) {
+        const dot = document.createElement("span");
+
+        dot.className = "dot";
+        bubble.appendChild(dot);
+    }
+
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    return bubble;
+}
+
+/* Show a reply word by word. The full text is read out by screen readers
+   only once it is complete (aria-busy while it is being written). */
+async function revealReply(text) {
+    const bubble = addChatBubble("assistant", "");
+
+    if (prefersReducedMotion()) {
+        bubble.textContent = text;
+        return;
+    }
+
+    const parts = text.split(/(\s+)/);
+    const words = parts.filter(part => part.trim()).length;
+    const delay = Math.min(CHAT_WORD_DELAY_MS, CHAT_MAX_REVEAL_MS / Math.max(words, 1));
+    let shown = "";
+
+    bubble.setAttribute("aria-busy", "true");
+
+    for (const part of parts) {
+        shown += part;
+        bubble.textContent = shown;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        if (part.trim()) {
+            await pause(delay);
+        }
+    }
+
+    bubble.removeAttribute("aria-busy");
 }
 
 function addFeedbackRow(question, reply, meta) {
@@ -883,7 +946,8 @@ async function sendChatMessage(text) {
     chatInput.value = "";
     setChatBusy(true);
 
-    const waiting = addChatBubble("assistant pending", "Thinking...");
+    const waiting = addTypingBubble();
+    const startedAt = Date.now();
 
     try {
         const data = await apiRequest("/ai/chat", {
@@ -896,8 +960,14 @@ async function sendChatMessage(text) {
         });
         const reply = data.result.reply;
 
+        // A fast engine answers in milliseconds, which feels abrupt, so keep
+        // the typing dots on screen for a moment. A slow model adds no wait.
+        if (!prefersReducedMotion()) {
+            await pause(Math.max(0, CHAT_MIN_THINK_MS - (Date.now() - startedAt)));
+        }
+
         waiting.remove();
-        addChatBubble("assistant", reply);
+        await revealReply(reply);
         addFeedbackRow(message, reply, data.meta);
         showChatSuggestions(data.result.suggestions || []);
         chatHistory.push(

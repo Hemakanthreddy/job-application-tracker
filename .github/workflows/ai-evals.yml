@@ -1,8 +1,11 @@
 name: AI Evaluation
 
 # Scores the AI features against the datasets in evals/datasets and fails
-# the run if quality drops below evals/thresholds.json. Uses the free,
-# deterministic mock provider, so it needs no API key and costs nothing.
+# the run if quality drops below evals/thresholds.json, or if speed or token
+# use goes over evals/budgets.json. It also compares the scores with the
+# latest successful run on main and shows the change (information only).
+# Uses the free, deterministic mock provider, so it needs no API key and
+# costs nothing.
 #
 # The weekly schedule matters most once a real model provider is connected,
 # because real models can change behaviour without any change to this repo.
@@ -31,6 +34,8 @@ on:
 
 permissions:
   contents: read
+  actions: read # download the latest report from main for comparison
+  pull-requests: write # post the results as a comment on pull requests
 
 concurrency:
   group: ai-evals-${{ github.ref }}
@@ -62,11 +67,27 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      - name: Get the latest report from main (for comparison)
+        continue-on-error: true # first run, or expired artifact: no baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_id=$(gh run list --workflow ai-evals.yml --branch main \
+            --status success --limit 1 --json databaseId \
+            --jq '.[0].databaseId')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name ai-eval-report --dir baseline
+          else
+            echo "No earlier run on main, so there is nothing to compare with."
+          fi
+
       - name: Run AI evaluation
         run: >
           python -m evals.run_eval
           --out eval-report.json
           --summary eval-summary.md
+          --baseline baseline/eval-report.json
 
       - name: Show results on the run summary page
         if: always()
@@ -74,6 +95,24 @@ jobs:
           if [ -f eval-summary.md ]; then
             echo "## AI evaluation results" >> "$GITHUB_STEP_SUMMARY"
             cat eval-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post the results on the pull request
+        # Only for branches in this repository: other forks get a read-only
+        # token. A failure here must never fail the build.
+        if: >
+          always() &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -f eval-summary.md ]; then
+            { echo "## AI evaluation results"; echo; cat eval-summary.md; } > pr-comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" \
+              --body-file pr-comment.md --edit-last --create-if-none
           fi
 
       - name: Upload the full report
