@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 226 automated tests, and dependency checks.
+- CI with linting, 224 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
