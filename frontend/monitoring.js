@@ -153,11 +153,32 @@ async function showEngine() {
     }
 }
 
+function renderFeedback(feedback) {
+    if (feedback.total === 0) {
+        setText("stat-helpful", "-");
+        setText("stat-helpful-note", "no ratings yet");
+        return;
+    }
+
+    setText("stat-helpful", `${feedback.helpful_rate}%`);
+    setText(
+        "stat-helpful-note",
+        `${formatNumber(feedback.helpful)} helpful, `
+        + `${formatNumber(feedback.not_helpful)} not helpful`
+    );
+}
+
 async function refresh() {
     const errorBox = el("load-error");
 
     try {
-        render(await getJson("/ai/usage?recent=30"));
+        const [usage, feedback] = await Promise.all([
+            getJson("/ai/usage?recent=30"),
+            getJson("/ai/feedback/summary")
+        ]);
+
+        render(usage);
+        renderFeedback(feedback);
         errorBox.hidden = true;
     } catch (error) {
         errorBox.textContent = `Could not load usage data: ${error.message}`;

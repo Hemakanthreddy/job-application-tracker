@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 170 automated tests, and dependency checks.
+- CI with linting, 195 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -67,6 +67,20 @@ Open `http://localhost:8000/monitoring` (or the link at the bottom of the AI Ass
 Latency figures cover only *live* calls (answered by the AI engine, not from the cache and not failed), because cached answers take about 0 ms and would make a slow model look fast. Tokens are the model's own counts when it reports them (Ollama does), otherwise a rough estimate.
 
 Limits: the numbers live in memory, cover the last 500 calls and reset when the server restarts. The text you send is never recorded.
+
+### Feedback on chat replies (LLMOps)
+
+Under each chat reply there is a **Helpful / Not helpful** button. Feedback is saved only when you click, as one line per rating in `data/ai_feedback.jsonl` (folder not committed to git; change it with `AI_FEEDBACK_FILE`). Each line holds the question, the reply, the rating, the engine and prompt version. It never holds your saved applications. The monitoring page shows the share of helpful replies.
+
+Turn bad replies into new tests:
+
+```bash
+python -m evals.feedback_to_cases
+```
+
+This writes `data/chat_candidates.json` with one candidate per distinct "not helpful" question (questions already in the dataset are skipped). Write what a good reply should mention in `contains` / `excludes`, then move the case into `evals/datasets/chat.json`. Candidates are never used by the quality gate until a person reviews them, so unreviewed feedback cannot change the scores.
+
+API: `POST /ai/feedback` and `GET /ai/feedback/summary`.
 
 ### Use a real language model (Ollama, free, on your own PC)
 
@@ -145,6 +159,7 @@ job-application-tracker/
 │   │   ├── prompts/            # versioned prompt files
 │   │   ├── heuristics.py       # rule-based logic for the mock provider
 │   │   ├── prompts.py          # prompt loading and versions
+│   │   ├── feedback.py         # thumbs up/down storage
 │   │   ├── chat.py             # chat context and rule-based chat replies
 │   │   ├── providers.py        # provider interface, mock + Ollama providers, registry
 │   │   ├── router.py           # /ai endpoints
@@ -173,6 +188,7 @@ job-application-tracker/
 │   ├── test_ollama.py
 │   ├── test_chat.py
 │   ├── test_monitoring.py
+│   ├── test_feedback.py
 │   └── test_frontend.py
 │
 ├── .env.example
