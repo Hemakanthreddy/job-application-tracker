@@ -797,6 +797,56 @@ function addChatBubble(kind, text) {
     return bubble;
 }
 
+function addFeedbackRow(question, reply, meta) {
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+
+    row.className = "chat-feedback";
+    label.textContent = "Was this helpful?";
+    row.appendChild(label);
+
+    [["up", "Helpful"], ["down", "Not helpful"]].forEach(([rating, text]) => {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "chat-rate";
+        button.textContent = text;
+        button.setAttribute("aria-label", `${text}: rate this reply`);
+        button.addEventListener("click", () => {
+            sendFeedback(row, rating, question, reply, meta);
+        });
+        row.appendChild(button);
+    });
+
+    chatMessages.appendChild(row);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+async function sendFeedback(row, rating, question, reply, meta) {
+    row.querySelectorAll("button").forEach(button => {
+        button.disabled = true;
+    });
+
+    try {
+        await apiRequest("/ai/feedback", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                rating,
+                message: question.slice(0, 500),
+                reply: reply.slice(0, 2000),
+                provider: (meta && meta.provider) || "",
+                prompt_version: (meta && meta.prompt_version) || ""
+            })
+        });
+        row.textContent = rating === "up"
+            ? "Thanks! Glad it helped."
+            : "Thanks, noted. This helps improve the answers.";
+    } catch (error) {
+        row.textContent = `Could not save feedback: ${error.message}`;
+    }
+}
+
 function showChatSuggestions(items) {
     chatSuggestions.replaceChildren();
 
@@ -848,6 +898,7 @@ async function sendChatMessage(text) {
 
         waiting.remove();
         addChatBubble("assistant", reply);
+        addFeedbackRow(message, reply, data.meta);
         showChatSuggestions(data.result.suggestions || []);
         chatHistory.push(
             { role: "user", content: message.slice(0, 1000) },

@@ -160,6 +160,28 @@ class UsageSummary(BaseModel):
     by_provider: list[UsageGroup] = Field(default_factory=list)
 
 
+# ---------- feedback ----------
+
+class FeedbackInput(BaseModel):
+    rating: Literal["up", "down"]
+    message: str = Field(min_length=1, max_length=500)
+    reply: str = Field(min_length=1, max_length=2000)
+    provider: str = Field(default="", max_length=100)
+    prompt_version: str = Field(default="", max_length=20)
+    comment: str | None = Field(default=None, max_length=300)
+
+
+class FeedbackSaved(BaseModel):
+    status: Literal["saved"] = "saved"
+
+
+class FeedbackSummary(BaseModel):
+    total: int
+    helpful: int
+    not_helpful: int
+    helpful_rate: float  # percent of ratings that were helpful
+
+
 # ---------- chat ----------
 
 class ChatTurn(BaseModel):

@@ -23,6 +23,12 @@ def fresh_database():
     Base.metadata.drop_all(bind=engine)
 
 
+@pytest.fixture(autouse=True)
+def isolated_feedback_file(tmp_path, monkeypatch):
+    """Tests must never write feedback into the real data folder."""
+    monkeypatch.setenv("AI_FEEDBACK_FILE", str(tmp_path / "feedback.jsonl"))
+
+
 @pytest.fixture
 def client():
     return TestClient(app)

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import schemas
 from app.ai.chat import build_context
+from app.ai.feedback import feedback_store
 from app.ai.providers import ProviderError, get_provider
 from app.ai.service import AIOutputError, run_task, usage_log
 from app.database import get_db
@@ -103,6 +104,26 @@ def ai_status(check: bool = False):
         provider=provider.name, engine=engine, model=model,
         message=f"Using {provider.name}. Add ?check=true to test the connection.",
     )
+
+
+@router.post("/feedback", response_model=schemas.FeedbackSaved, status_code=201)
+def save_feedback(body: schemas.FeedbackInput):
+    """Record a thumbs up / down on a chat reply (only when the user clicks)."""
+    try:
+        feedback_store.add("chat", body)
+    except OSError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Could not save your feedback because the feedback file "
+                   "is not writable.",
+        ) from error
+    return {"status": "saved"}
+
+
+@router.get("/feedback/summary", response_model=schemas.FeedbackSummary)
+def feedback_summary():
+    """How many replies were rated helpful and not helpful."""
+    return feedback_store.summary()
 
 
 @router.get("/usage", response_model=schemas.UsageSummary)
