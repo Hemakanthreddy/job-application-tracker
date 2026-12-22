@@ -10,3 +10,7 @@ extend-immutable-calls = [
     "fastapi.Depends",
     "fastapi.Query",
 ]
+
+[lint.per-file-ignores]
+# Example email sentences are long on purpose.
+"ml/data/build_train_data.py" = ["E501"]
