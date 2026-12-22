@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 
 # Local AI feedback (contains the questions you asked)
-data/
+/data/
 
 # Local evaluation output
 eval-report.json

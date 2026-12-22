@@ -115,7 +115,9 @@ def test_saved_application_data_is_not_in_the_feedback_file(client, make_applica
 def test_the_data_folder_is_not_committed():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
-    assert "data/" in ignored
+    # Only the top-level folder: a plain "data/" would also hide ml/data/.
+    assert "/data/" in ignored
+    assert "data/" not in ignored
 
 
 # ---------- summary ----------
