@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 224 automated tests, and dependency checks.
+- CI with linting, 255 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -67,6 +67,30 @@ Open `http://localhost:8000/monitoring` (or the link at the bottom of the AI Ass
 Latency figures cover only *live* calls (answered by the AI engine, not from the cache and not failed), because cached answers take about 0 ms and would make a slow model look fast. Tokens are the model's own counts when it reports them (Ollama does), otherwise a rough estimate.
 
 Limits: the numbers live in memory, cover the last 500 calls and reset when the server restarts. The text you send is never recorded.
+
+### Email status model (MLOps, work in progress)
+
+`ml/` holds a small machine-learning model that reads a recruiter email and predicts whether it means **Interview, Assessment, Offer, Rejected or Other** (no status change). It is trained with scikit-learn (TF-IDF word pairs + logistic regression) and is **not used by the app yet**; connecting it, tracking runs and automating retraining are the next steps.
+
+```bash
+pip install -r requirements-dev.txt     # scikit-learn is a dev-only dependency
+python -m ml.train                      # retrain, rewrite models/email_status/
+python -m ml.data.build_train_data      # regenerate the synthetic training data
+```
+
+What is in the repository:
+
+| Path | What it is |
+|---|---|
+| `ml/data/train.jsonl` | 450 **synthetic** emails, generated from templates with a fixed seed. Many deliberately contain misleading words (a rejection that says "offer"). |
+| `ml/data/test.jsonl` | 50 **hand-written** emails with different wording, never used for training or for any choice. |
+| `ml/train.py` | Picks the regularisation on a validation split made of whole groups of emails the model did not see, trains the final model, scores it, and writes the files below. |
+| `models/email_status/model.json` | The trained model as plain JSON (vocabulary + weights). No pickle file, so loading cannot run code, and the app can use it **without scikit-learn or numpy** (`ml/model.py`). |
+| `models/email_status/metadata.json` | Version, training time, settings, SHA-256 hashes of the data and model files, library versions, all metrics and the known limitations. |
+
+Results on the 50 hand-written test emails (the model that is committed): **88% accuracy, 88% macro F1**; the existing rule-based engine gets 42% on the same emails. Read that comparison carefully: the rules only know a fixed list of phrases and the test emails avoid them, the training templates and the test emails were written by the same person, and 50 emails is small (each one is 2 points). Expect lower accuracy on real inbox emails. Replace the synthetic data with real labeled emails to get a trustworthy number.
+
+Tests check that the JSON model gives the same probabilities as scikit-learn, that the committed model meets a minimum score, that retraining is reproducible, and that the metadata hashes still match the data files (so editing the data without retraining fails CI).
 
 ### Quality, speed and cost gate in CI (LLMOps)
 
@@ -207,6 +231,7 @@ job-application-tracker/
 │   ├── test_monitoring.py
 │   ├── test_feedback.py
 │   ├── test_eval_gate.py
+│   ├── test_ml.py
 │   └── test_frontend.py
 │
 ├── .env.example
