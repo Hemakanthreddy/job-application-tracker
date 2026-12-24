@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.ai import schemas
+from app.ai import email_model, schemas
 from app.ai.chat import build_context
 from app.ai.feedback import feedback_store
 from app.ai.providers import ProviderError, get_provider
@@ -91,17 +91,26 @@ def ai_status(check: bool = False):
 
     engine = getattr(provider, "kind", "language model")
     model = getattr(provider, "model", None)
+    email_state = None
+    if engine == "rule-based":
+        found_model = email_model.get_state()
+        email_state = {
+            "active": found_model.active,
+            "version": found_model.version,
+            "message": found_model.message,
+        }
 
     if check and hasattr(provider, "check"):
         found = provider.check()
         return schemas.AIStatus(
             provider=found.provider, engine=engine, model=found.model,
             reachable=found.reachable, model_available=found.model_available,
-            message=found.message,
+            email_model=email_state, message=found.message,
         )
 
     return schemas.AIStatus(
         provider=provider.name, engine=engine, model=model,
+        email_model=email_state,
         message=f"Using {provider.name}. Add ?check=true to test the connection.",
     )
 

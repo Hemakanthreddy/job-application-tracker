@@ -7,6 +7,9 @@ os.environ["DATABASE_URL"] = "sqlite://"
 # Likewise, tests always use the free rule-based AI engine, even if a
 # developer's .env selects a real model.
 os.environ["AI_PROVIDER"] = "mock"
+# The trained email model has its own tests; everything else stays on the
+# plain rules so results are the same on every machine.
+os.environ["EMAIL_MODEL"] = "off"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
