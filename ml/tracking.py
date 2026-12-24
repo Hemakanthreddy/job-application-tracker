@@ -77,10 +77,18 @@ def list_runs(tracking_uri: str | None = None) -> list[dict]:
     experiment = mlflow.get_experiment_by_name(EXPERIMENT)
     if experiment is None:
         return []
-    found = mlflow.MlflowClient().search_runs(
-        experiment_ids=[experiment.experiment_id],
-        order_by=["attributes.start_time DESC"],
-    )
+    client = mlflow.MlflowClient()
+    found, token = [], None
+    while True:  # one page holds at most 1000 runs, so keep asking for more
+        page = client.search_runs(
+            experiment_ids=[experiment.experiment_id],
+            order_by=["attributes.start_time DESC"],
+            page_token=token,
+        )
+        found.extend(page)
+        token = page.token
+        if not token:
+            break
     runs = []
     for run in found:
         metrics, params = run.data.metrics, run.data.params
