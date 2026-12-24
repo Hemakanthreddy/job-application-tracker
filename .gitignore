@@ -16,3 +16,4 @@ baseline/
 # Local MLflow run history
 /mlruns/
 /mlflow.db
+build/
