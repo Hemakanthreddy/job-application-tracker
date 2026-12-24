@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 267 automated tests, and dependency checks.
+- CI with linting, 278 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -70,7 +70,7 @@ Limits: the numbers live in memory, cover the last 500 calls and reset when the 
 
 ### Email status model (MLOps)
 
-`ml/` holds a small machine-learning model that reads a recruiter email and predicts whether it means **Interview, Assessment, Offer, Rejected or Other** (no status change). It is trained with scikit-learn (TF-IDF word pairs + logistic regression) and the app **uses it** to suggest a status when you paste an email (rule-based engine only), and every training run can be **tracked with MLflow**. Automated retraining is the next step.
+`ml/` holds a small machine-learning model that reads a recruiter email and predicts whether it means **Interview, Assessment, Offer, Rejected or Other** (no status change). It is trained with scikit-learn (TF-IDF word pairs + logistic regression) and the app **uses it** to suggest a status when you paste an email (rule-based engine only), and every training run can be **tracked with MLflow**. Retraining is checked automatically in GitHub Actions.
 
 ```bash
 pip install -r requirements-dev.txt     # scikit-learn is a dev-only dependency
@@ -99,6 +99,16 @@ Tests check that the JSON model gives the same probabilities as scikit-learn, th
 On the 14-email evaluation suite the status accuracy goes from 86% (rules) to 100% (model). Treat the 100% with care: some training templates were written while looking at those emails, so it is not an independent test. The 88% on the hand-written test set above is the better estimate, and still optimistic.
 
 **Run tracking (MLflow):** `--track` stores each run's settings (C, seed, data fingerprints, example counts), results (accuracy, macro F1, per-class F1, the rule-based baseline) and the model files in a local SQLite file `mlflow.db` plus `mlruns/` (neither is committed). `python -m ml.compare` prints the runs side by side. To browse them in a browser: `pip install mlflow` then `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Only the light `mlflow-skinny` package (plus `alembic`, which its SQLite store needs) is in `requirements-dev.txt`, and MLflow's usage reporting is switched off.
+
+**Automatic retraining (GitHub Actions, `retrain-model.yml`):** when `ml/` or `models/` change in a pull request, or the data or `ml/train.py` change on `main`, or you start it by hand, the workflow trains a candidate model and compares it with the one committed in `models/email_status` (`ml/promote.py`). The candidate is promoted only if its **macro F1 is at least one point higher and its accuracy is not lower**. The run summary shows both models in a table, and the artifacts hold the files:
+
+| Artifact | Contents |
+|---|---|
+| `email-model-candidate` | the newly trained model, always |
+| `email-model-decision` | `decision.json` with the numbers and the reason |
+| `email-model-promoted` | the same model, **only when it beat the current one** |
+
+The workflow never pushes to the repository. If a model is promoted, download the artifact, copy `model.json` and `metadata.json` into `models/email_status/` and commit them (or run `python -m ml.promote --apply` locally). Two things to know. First, if you change the data, the existing test that checks the data hashes fails until a model trained on that data is committed; if the new model is not better, you decide whether to accept it anyway. Second, the comparison uses the same 50 hand-written test emails every time, so many promotions will slowly fit the model to them; add a fresh test set once you have real labelled emails.
 
 ### Quality, speed and cost gate in CI (LLMOps)
 

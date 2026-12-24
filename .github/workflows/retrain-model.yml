@@ -1,0 +1,92 @@
+name: Retrain email model
+
+# Retrains the email status model when its data or training code changes,
+# compares the new model with the one committed in models/email_status, and
+# promotes it only if it is better (see ml/promote.py for the exact rule).
+#
+# "Promote" means: the new model files are uploaded as the artifact
+# "email-model-promoted". A person copies them into models/email_status and
+# commits. The workflow never pushes to the repository itself, so no model
+# changes without a reviewed commit. The candidate is always uploaded too, so
+# a rejected model can still be inspected.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ml/**"
+      - "models/**"
+      - ".github/workflows/retrain-model.yml"
+
+  push:
+    branches:
+      - main
+    paths:
+      - "ml/data/**"
+      - "ml/train.py"
+
+  workflow_dispatch:
+    inputs:
+      min_gain:
+        description: "Macro F1 gain needed to promote (0.01 = one point)"
+        default: "0.01"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retrain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  retrain:
+    name: Retrain and compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Train candidate and compare with the current model
+        env:
+          MIN_GAIN: ${{ github.event.inputs.min_gain || '0.01' }}
+        run: python -m ml.promote --work build/ml --min-gain "$MIN_GAIN"
+
+      - name: Show the result on the run summary page
+        if: always()
+        run: |
+          if [ -f build/ml/summary.md ]; then
+            cat build/ml/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save the candidate model and the decision
+        uses: actions/upload-artifact@v4
+        with:
+          name: email-model-candidate
+          path: build/ml/candidate
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: email-model-decision
+          path: build/ml/decision.json
+          retention-days: 30
+
+      - name: Save the promoted model (only when it is better)
+        uses: actions/upload-artifact@v4
+        with:
+          name: email-model-promoted
+          path: build/ml/promoted
+          retention-days: 90
+          if-no-files-found: ignore
