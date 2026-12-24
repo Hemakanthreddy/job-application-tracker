@@ -5,3 +5,4 @@ ruff
 
 scikit-learn
 mlflow-skinny
+alembic

@@ -77,18 +77,20 @@ def list_runs(tracking_uri: str | None = None) -> list[dict]:
     experiment = mlflow.get_experiment_by_name(EXPERIMENT)
     if experiment is None:
         return []
-    frame = mlflow.search_runs(
-        experiment_ids=[experiment.experiment_id], order_by=["start_time DESC"]
+    found = mlflow.MlflowClient().search_runs(
+        experiment_ids=[experiment.experiment_id],
+        order_by=["attributes.start_time DESC"],
     )
     runs = []
-    for _, row in frame.iterrows():
+    for run in found:
+        metrics, params = run.data.metrics, run.data.params
         runs.append({
-            "run_id": row["run_id"],
-            "version": row.get("tags.model_version"),
-            "C": row.get("params.C"),
-            "train_examples": row.get("params.train_examples"),
-            "accuracy": row.get("metrics.test_accuracy"),
-            "macro_f1": row.get("metrics.test_macro_f1"),
+            "run_id": run.info.run_id,
+            "version": run.data.tags.get("model_version"),
+            "C": params.get("C"),
+            "train_examples": params.get("train_examples"),
+            "accuracy": metrics.get("test_accuracy"),
+            "macro_f1": metrics.get("test_macro_f1"),
         })
     return runs
 

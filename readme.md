@@ -98,7 +98,7 @@ Tests check that the JSON model gives the same probabilities as scikit-learn, th
 
 On the 14-email evaluation suite the status accuracy goes from 86% (rules) to 100% (model). Treat the 100% with care: some training templates were written while looking at those emails, so it is not an independent test. The 88% on the hand-written test set above is the better estimate, and still optimistic.
 
-**Run tracking (MLflow):** `--track` stores each run's settings (C, seed, data fingerprints, example counts), results (accuracy, macro F1, per-class F1, the rule-based baseline) and the model files in a local SQLite file `mlflow.db` plus `mlruns/` (neither is committed). `python -m ml.compare` prints the runs side by side. To browse them in a browser: `pip install mlflow` then `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Only the light `mlflow-skinny` package is in `requirements-dev.txt`, and MLflow's usage reporting is switched off.
+**Run tracking (MLflow):** `--track` stores each run's settings (C, seed, data fingerprints, example counts), results (accuracy, macro F1, per-class F1, the rule-based baseline) and the model files in a local SQLite file `mlflow.db` plus `mlruns/` (neither is committed). `python -m ml.compare` prints the runs side by side. To browse them in a browser: `pip install mlflow` then `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Only the light `mlflow-skinny` package (plus `alembic`, which its SQLite store needs) is in `requirements-dev.txt`, and MLflow's usage reporting is switched off.
 
 ### Quality, speed and cost gate in CI (LLMOps)
 
