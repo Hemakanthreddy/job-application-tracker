@@ -264,11 +264,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="output folder")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument(
+        "--track", action="store_true", help="record this run with MLflow"
+    )
+    parser.add_argument(
+        "--tracking-uri", default=None,
+        help="MLflow tracking URI (default: ./mlflow.db)",
+    )
     args = parser.parse_args(argv)
 
     metadata = run_training(Path(args.out), args.seed)
     print(render(metadata))
     print(f"\nWrote model.json and metadata.json to {args.out}")
+
+    if args.track:
+        from ml.tracking import log_run  # only needed when tracking
+
+        run_id = log_run(metadata, Path(args.out), args.tracking_uri)
+        print(f"Recorded MLflow run {run_id[:8]}. Compare runs: python -m ml.compare")
     return 0
 
 

@@ -28,7 +28,7 @@ The application helps users manage job applications through REST APIs and a simp
 - Health-check endpoint that verifies the database connection.
 - **AI assistant** (see below): auto-fill from a job posting, email status suggestions, resume match, message drafts.
 - REST API documentation through Swagger UI.
-- CI with linting, 255 automated tests, and dependency checks.
+- CI with linting, 267 automated tests, and dependency checks.
 - **AI quality gate:** an evaluation suite that fails the build if AI accuracy drops (see below).
 
 ## AI Assistant
@@ -68,14 +68,16 @@ Latency figures cover only *live* calls (answered by the AI engine, not from the
 
 Limits: the numbers live in memory, cover the last 500 calls and reset when the server restarts. The text you send is never recorded.
 
-### Email status model (MLOps, work in progress)
+### Email status model (MLOps)
 
-`ml/` holds a small machine-learning model that reads a recruiter email and predicts whether it means **Interview, Assessment, Offer, Rejected or Other** (no status change). It is trained with scikit-learn (TF-IDF word pairs + logistic regression) and is **not used by the app yet**; connecting it, tracking runs and automating retraining are the next steps.
+`ml/` holds a small machine-learning model that reads a recruiter email and predicts whether it means **Interview, Assessment, Offer, Rejected or Other** (no status change). It is trained with scikit-learn (TF-IDF word pairs + logistic regression) and the app **uses it** to suggest a status when you paste an email (rule-based engine only), and every training run can be **tracked with MLflow**. Automated retraining is the next step.
 
 ```bash
 pip install -r requirements-dev.txt     # scikit-learn is a dev-only dependency
 python -m ml.train                      # retrain, rewrite models/email_status/
 python -m ml.data.build_train_data      # regenerate the synthetic training data
+python -m ml.train --track              # train and record the run in MLflow
+python -m ml.compare                    # table of all recorded runs, best marked
 ```
 
 What is in the repository:
@@ -91,6 +93,12 @@ What is in the repository:
 Results on the 50 hand-written test emails (the model that is committed): **88% accuracy, 88% macro F1**; the existing rule-based engine gets 42% on the same emails. Read that comparison carefully: the rules only know a fixed list of phrases and the test emails avoid them, the training templates and the test emails were written by the same person, and 50 emails is small (each one is 2 points). Expect lower accuracy on real inbox emails. Replace the synthetic data with real labeled emails to get a trustworthy number.
 
 Tests check that the JSON model gives the same probabilities as scikit-learn, that the committed model meets a minimum score, that retraining is reproducible, and that the metadata hashes still match the data files (so editing the data without retraining fails CI).
+
+**How the app uses the model** (`app/ai/email_model.py`): the model decides `suggested_status` and `confidence` (75%+ sure is "high", 50%+ "medium", otherwise "low"; "Other" means no status change). Dates and the summary still come from the rules. Before use, the file's SHA-256 is checked against `metadata.json`. If the file is missing, edited, unreadable, or the model is under 40% sure, the app uses the rules instead, so nothing breaks. `GET /ai/status` shows whether the model is active and which version. Switch it off with `EMAIL_MODEL=off` in `.env`; `EMAIL_MODEL_DIR` points to another model folder. With `AI_PROVIDER=ollama` the language model reads the email and this classifier is not used.
+
+On the 14-email evaluation suite the status accuracy goes from 86% (rules) to 100% (model). Treat the 100% with care: some training templates were written while looking at those emails, so it is not an independent test. The 88% on the hand-written test set above is the better estimate, and still optimistic.
+
+**Run tracking (MLflow):** `--track` stores each run's settings (C, seed, data fingerprints, example counts), results (accuracy, macro F1, per-class F1, the rule-based baseline) and the model files in a local SQLite file `mlflow.db` plus `mlruns/` (neither is committed). `python -m ml.compare` prints the runs side by side. To browse them in a browser: `pip install mlflow` then `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Only the light `mlflow-skinny` package is in `requirements-dev.txt`, and MLflow's usage reporting is switched off.
 
 ### Quality, speed and cost gate in CI (LLMOps)
 

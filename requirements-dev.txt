@@ -4,3 +4,4 @@ httpx
 ruff
 
 scikit-learn
+mlflow-skinny

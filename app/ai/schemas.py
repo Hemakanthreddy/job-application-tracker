@@ -93,6 +93,12 @@ class DraftResponse(BaseModel):
 
 # ---------- status ----------
 
+class EmailModelStatus(BaseModel):
+    active: bool
+    version: str | None = None
+    message: str
+
+
 class AIStatus(BaseModel):
     provider: str
     engine: Literal["rule-based", "language model"]
@@ -102,6 +108,10 @@ class AIStatus(BaseModel):
     )
     model_available: bool | None = Field(
         default=None, description="Only set when ?check=true was used."
+    )
+    email_model: EmailModelStatus | None = Field(
+        default=None,
+        description="Trained email classifier (only used by the rule-based engine).",
     )
     message: str
 
